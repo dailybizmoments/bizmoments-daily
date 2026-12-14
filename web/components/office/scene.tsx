@@ -118,12 +118,6 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady }: 
 
     // Papan logo & resepsionis
     box(7.6, 2.5, 0.12, 0xc9a24a, 0, 2.0, -13.72, { metalness: 0.7, roughness: 0.3 }); box(7.2, 2.1, 0.14, 0x14181f, 0, 2.0, -13.65);
-    { const { sp, redraw } = textSprite((g) => {
-        g.fillStyle = "#e8c36a"; g.beginPath(); g.roundRect(60, 60, 140, 140, 28); g.fill();
-        g.fillStyle = "#14181f"; g.font = "800 110px system-ui,sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("k.", 130, 135);
-        g.fillStyle = "#f3e4bd"; g.font = "800 92px system-ui,sans-serif"; g.textAlign = "left"; g.fillText("Studio Klip", 240, 110);
-        g.fillStyle = "#b99a55"; g.font = "500 36px system-ui,sans-serif"; g.fillText("AI VIDEO CLIPPING OFFICE", 244, 178);
-      }, 800, 260, 6.4); redraw(); sp.position.set(0, 2.0, -13.4); scene.add(sp); }
     box(5, 1.05, 0.9, 0x5a3c26, 0, 0.52, -11.6); box(5.2, 0.08, 1.1, 0xe9dfc9, 0, 1.08, -11.6);
     box(0.7, 0.45, 0.05, 0x111418, 0.9, 1.4, -11.8); box(0.1, 0.25, 0.1, 0x111418, 0.9, 1.2, -11.8);
     box(2.2, 0.02, 1.2, 0x7a5a3e, 0, 0.02, -9.9).castShadow = false; // keset
