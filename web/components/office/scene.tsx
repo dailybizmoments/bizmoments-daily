@@ -47,8 +47,13 @@ function mergeStatic(scene: THREE.Scene, keep: Set<THREE.Object3D>, disposables:
 
 function canvasTex(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void, rx = 1, ry = 1) {
   const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d")!);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = 4; return t;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = 8; return t;
 }
+const concreteTex = () => canvasTex(256, 256, g => {
+  g.fillStyle = "#9a9c9e"; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 2500; i++) { const v = 120 + Math.random() * 60; g.fillStyle = `rgba(${v},${v},${v + 2},0.25)`; g.fillRect(Math.random() * 256, Math.random() * 256, 2, 2); }
+  g.strokeStyle = "rgba(60,62,64,0.35)"; g.lineWidth = 2; g.strokeRect(0, 0, 256, 256);
+}, 31, 25);
 const marbleTex = () => canvasTex(512, 512, g => {
   g.fillStyle = "#e8e2d4"; g.fillRect(0, 0, 512, 512);
   for (let i = 0; i < 4000; i++) { g.fillStyle = `rgba(${150 + Math.random() * 60},${140 + Math.random() * 60},${120 + Math.random() * 50},0.06)`; g.fillRect(Math.random() * 512, Math.random() * 512, 3, 3); }
@@ -56,10 +61,6 @@ const marbleTex = () => canvasTex(512, 512, g => {
   for (let k = 0; k < 9; k++) { g.beginPath(); let x = Math.random() * 512, y = 0; g.moveTo(x, y); while (y < 512) { x += (Math.random() - 0.5) * 40; y += 30 + Math.random() * 30; g.lineTo(x, y); } g.stroke(); }
   g.strokeStyle = "rgba(190,180,160,0.5)"; g.lineWidth = 2; g.strokeRect(0, 0, 512, 512);
 }, 9, 7);
-const grassTex = () => canvasTex(256, 256, g => {
-  g.fillStyle = "#4f9a3a"; g.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 260; i++) { const l = 38 + Math.random() * 10; g.fillStyle = `hsla(${95 + Math.random() * 15},${45 + Math.random() * 10}%,${l}%,0.18)`; g.beginPath(); g.arc(Math.random() * 256, Math.random() * 256, 10 + Math.random() * 22, 0, 7); g.fill(); }
-}, 6, 5);
 
 function faceTex(f: boolean, hairC: number, irisC: number, beard: boolean) {
   const W = 512, hex = (c: number) => "#" + c.toString(16).padStart(6, "0");
@@ -125,22 +126,22 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady, qu
     const lite = qmode === "lite" || (qmode === "auto" && weak);
     try { renderer = new THREE.WebGLRenderer({ antialias: !lite, powerPreference: "high-performance" }); } catch { onReady?.(false); return; }
     onReady?.(true);
-    renderer.setPixelRatio(lite ? 1 : Math.min(devicePixelRatio, 1.5));
+    renderer.setPixelRatio(lite ? 1 : Math.min(devicePixelRatio, 2));
     renderer.shadowMap.enabled = !lite;
-    renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     if (!lite) { renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0; }
     el.appendChild(renderer.domElement);
     renderer.domElement.style.cssText = "display:block;width:100%;height:100%;touch-action:none";
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x0b1230);
-    scene.fog = new THREE.Fog(0x0b1230, 70, 130);
-    const camera = new THREE.PerspectiveCamera(45, 1, 1, 260);
+    scene.fog = new THREE.Fog(0x0b1230, 110, 230);
+    const camera = new THREE.PerspectiveCamera(45, 1, 1, 400);
     const narrow = el.clientWidth < 820;
-    camera.position.set(1, narrow ? 46 : 27, narrow ? 48 : 31);
+    camera.position.set(1, narrow ? 62 : 40, narrow ? 68 : 47);
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.target.set(1, 0, 2);
-    controls.enableDamping = true; controls.maxPolarAngle = Math.PI / 2.15; controls.minDistance = 5; controls.maxDistance = 80;
+    controls.enableDamping = true; controls.maxPolarAngle = Math.PI / 2.15; controls.minDistance = 5; controls.maxDistance = 130;
 
     if (!lite) { const pm = new THREE.PMREMGenerator(renderer); const envTex = pm.fromScene(new RoomEnvironment(), 0.04).texture; scene.environment = envTex; scene.environmentIntensity = 0.5; pm.dispose(); }
     const hemi = new THREE.HemisphereLight(0xfff1d6, 0x6b5a48, 1.15); scene.add(hemi);
@@ -148,8 +149,8 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady, qu
     const starGeo = new THREE.BufferGeometry(); { const n = 260, arr = new Float32Array(n * 3); for (let i = 0; i < n; i++) { arr[i * 3] = (Math.random() - 0.5) * 220; arr[i * 3 + 1] = 12 + Math.random() * 70; arr[i * 3 + 2] = -70 - Math.random() * 30; } starGeo.setAttribute("position", new THREE.BufferAttribute(arr, 3)); }
     const starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 2.2, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false }); const stars = new THREE.Points(starGeo, starMat); stars.visible = false; scene.add(stars);
     const sun = new THREE.DirectionalLight(0xffffff, 1.6);
-    sun.position.set(-10, 22, 12); sun.castShadow = !lite; sun.shadow.mapSize.set(1536, 1536);
-    Object.assign(sun.shadow.camera, { left: -22, right: 22, top: 16, bottom: -16, near: 1, far: 60 });
+    sun.position.set(-10, 22, 12); sun.castShadow = !lite; sun.shadow.mapSize.set(2048, 2048);
+    Object.assign(sun.shadow.camera, { left: -28, right: 28, top: 22, bottom: -22, near: 1, far: 80 });
     scene.add(sun);
 
     const disposables: { dispose: () => void }[] = [];
@@ -194,41 +195,29 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady, qu
 
     // Slab gedung melayang, lantai marmer, dinding
     box(41, 1, 29.4, 0x3b2d22, 0, -0.55, 0.7); box(41.4, 0.1, 29.8, 0xc9a24a, 0, -0.11, 0.7, { metalness: 0.6, roughness: 0.4 }).castShadow = false;
-    // Lahan hijau di sekeliling gedung
-    box(66, 1.2, 54, 0x6b4a32, 0, -1.15, 1.5).castShadow = false; // puncak tanah sedikit di bawah rumput (hindari z-fighting/berkedip)
-    { const gt = grassTex(); disposables.push(gt); box(66, 0.16, 54, 0xffffff, 0, -0.58, 1.5, { map: gt, roughness: 0.95 }).castShadow = false; }
-    box(66.3, 0.1, 54.3, 0x3f7d2e, 0, -0.66, 1.5).castShadow = false;
-    // jalan setapak batu dari pintu masuk
-    for (let i = 0; i < 6; i++) box(2.6, 0.08, 1.5, i % 2 ? 0xcfc8b6 : 0xbdb6a4, 0, -0.46, 14.6 + i * 1.8).castShadow = false;
-    box(3.2, 0.2, 0.8, 0xcfc8b6, 0, -0.3, 14.2); box(3.6, 0.1, 0.6, 0xbdb6a4, 0, -0.27, 14.0);
-    // Dekor lahan memakai InstancedMesh agar ringan (puluhan pohon = beberapa draw call saja)
-    type Inst = { m: THREE.Matrix4; c: THREE.Color };
-    const trunks: Inst[] = [], leaves: Inst[] = [], blooms: Inst[] = [];
-    const put = (list: Inst[], x: number, y: number, z: number, sx: number, sy: number, sz: number, color: number) => {
-      list.push({ m: new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion(), new THREE.Vector3(sx, sy, sz)), c: new THREE.Color(color) });
+    // Kawasan industri: tanah beton, jalan aspal, area kompleks perusahaan
+    const bz = (w: number, h: number, d: number, color: THREE.ColorRepresentation, x: number, y: number, z: number, o: THREE.MeshStandardMaterialParameters = {}) => { const m = box(w, h, d, color, x, y, z, o); m.castShadow = false; return m; };
+    box(124, 1.2, 100, 0x5a4a3a, 0, -1.15, 1.5).castShadow = false;
+    { const ct = concreteTex(); disposables.push(ct); bz(124, 0.16, 100, 0xffffff, 0, -0.58, 1.5, { map: ct, roughness: 0.95 }); }
+    bz(124.3, 0.1, 100.3, 0x3d352c, 0, -0.66, 1.5);
+    bz(54, 0.1, 40, 0xc4c1b8, 0, -0.45, 1);                     // pelataran perusahaan
+    const road = (x0: number, z0: number, x1: number, z1: number, color = 0x3a3d42) => bz(Math.abs(x1 - x0), 0.08, Math.abs(z1 - z0), color, (x0 + x1) / 2, -0.46, (z0 + z1) / 2);
+    const dashes = (x0: number, z0: number, x1: number, z1: number) => { const horiz = z0 === z1, len = horiz ? x1 - x0 : z1 - z0; for (let d = 0; d < len - 1.5; d += 4) { const u = (horiz ? x0 : z0) + d + 1; if (horiz) { if ((Math.abs(u - 36) < 7 || Math.abs(u + 36) < 7 || Math.abs(u + 48) < 6)) continue; bz(2, 0.02, 0.2, 0xf2e6a0, u, -0.405, z0); } else { if (Math.abs(u - 36) < 7 || Math.abs(u + 30) < 7 || Math.abs(u - 34) < 7) continue; bz(0.2, 0.02, 2, 0xf2e6a0, x0, -0.405, u); } } };
+    road(-62, 32, 62, 40); road(-62, -33, 62, -27); road(-39, -45, -33, 48); road(33, -45, 39, 48); road(-50.5, -27, -45.5, 32);
+    dashes(-62, 36, 62, 36); dashes(-62, -30, 62, -30); dashes(-36, -45, -36, 48); dashes(36, -45, 36, 48);
+    road(-17, 20, 17, 29, 0x4a4d52); road(-3, 29, 3, 32, 0x4a4d52);   // parkir & jalan masuk
+    for (let x = -15; x <= 15; x += 3) { bz(0.12, 0.02, 4, 0xeeeeee, x, -0.405, 24.5); }
+    [-45.5, -50.5].forEach(x => bz(0.9, 0.05, 59, 0xbdbab2, x + (x > -48 ? 0.5 : -0.5), -0.44, 2.5));
+    // pagar kompleks perusahaan (gerbang di tengah depan)
+    const fence = (x0: number, z0: number, x1: number, z1: number, gap = 0) => {
+      const horiz = z0 === z1, len = horiz ? x1 - x0 : z1 - z0, n = Math.round(len / 3);
+      for (let i = 0; i <= n; i++) { const u = (horiz ? x0 : z0) + (len * i) / n; if (gap && Math.abs(u) < gap) continue; if (horiz) bz(0.12, 1.3, 0.12, 0x44494f, u, 0.2, z0); else bz(0.12, 1.3, 0.12, 0x44494f, x0, 0.2, u); }
+      [0.55, 0.95].forEach(y => { if (horiz) { if (gap) { bz(len / 2 - gap, 0.07, 0.05, 0x6a7078, x0 + (len / 2 - gap) / 2, y, z0); bz(len / 2 - gap, 0.07, 0.05, 0x6a7078, x1 - (len / 2 - gap) / 2, y, z0); } else bz(len, 0.07, 0.05, 0x6a7078, (x0 + x1) / 2, y, z0); } else bz(0.05, 0.07, len, 0x6a7078, x0, y, (z0 + z1) / 2); });
     };
-    const tree = (x: number, z: number, k = 1) => {
-      put(trunks, x, -0.5 + 0.9 * k, z, 0.22 * k, 1.8 * k, 0.22 * k, 0x6b4a2a);
-      [[0, 2.4, 0, 1.2], [0.7, 2.0, 0.3, 0.9], [-0.7, 2.1, -0.3, 0.95], [0.1, 3.1, 0, 0.8]].forEach(([dx, dy, dz, r], i) => put(leaves, x + dx * k, -0.5 + dy * k, z + dz * k, r * k, r * k, r * k, [0x3f8a3a, 0x4a9a42, 0x377a33, 0x56a84a][i]));
-    };
-    const bush = (x: number, z: number, k = 1) => { put(leaves, x, -0.2, z, 0.55 * k, 0.44 * k, 0.55 * k, 0x3a8a3a); put(leaves, x + 0.45 * k, -0.28, z + 0.1, 0.4 * k, 0.32 * k, 0.4 * k, 0x4a9a46); };
-    for (let i = 0; i < 9; i++) { tree(-27 + (i % 3) * 2.4, -16 + i * 3.6, 1 + (i % 4) * 0.12); tree(25 + (i % 3) * 2.4, -15 + i * 3.7, 1 + ((i + 1) % 4) * 0.12); }
-    [-20, -14, -8, 8, 14, 20, 26].forEach((x, i) => tree(x * 1.05, -19 - (i % 2) * 1.5, 1.1));
-    [-26, -21, -15, -9, 9, 15, 21, 26].forEach((x, i) => { tree(x, 20 + (i % 3) * 1.6, 0.95); });
-    for (let z = -12; z <= 14; z += 3.2) { bush(-21.2, z, 1); bush(21.2, z, 1); }
-    for (let x = -18; x <= 18; x += 3.6) if (Math.abs(x) > 2.5) bush(x, 15.4, 0.9);
-    let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-    for (let i = 0; i < 120; i++) {
-      const fx = (rnd() - 0.5) * 62, fz = -24 + rnd() * 52; if (Math.abs(fx) < 20.8 && fz > -14.6 && fz < 15) continue; if (Math.abs(fx) < 1.6 && fz > 14) continue;
-      put(blooms, fx, -0.42, fz, 0.11, 0.09, 0.11, [0xffd23a, 0xff6a8a, 0xffffff, 0xb28aff][i % 4]);
-    }
-    const instance = (geo: THREE.BufferGeometry, list: Inst[], shadow: boolean) => {
-      disposables.push(geo); const m = mat(0xffffff); const im = new THREE.InstancedMesh(geo, m, list.length);
-      list.forEach((it, i) => { im.setMatrixAt(i, it.m); im.setColorAt(i, it.c); }); im.castShadow = shadow; im.receiveShadow = false; im.frustumCulled = false; scene.add(im);
-    };
-    instance(new THREE.CylinderGeometry(0.8, 1.1, 1, 8), trunks, false);
-    instance(new THREE.SphereGeometry(1, 10, 8), leaves, false);
-    instance(new THREE.SphereGeometry(1, 6, 4), blooms, false);
+    fence(-26, -19, 26, -19); fence(-26, 21, 26, 21, 3.5); fence(-26, -19, -26, 21); fence(26, -19, 26, 21);
+    // jalan setapak batu dari pintu masuk menuju gerbang
+    for (let i = 0; i < 8; i++) bz(2.6, 0.08, 1.5, i % 2 ? 0xcfc8b6 : 0xbdb6a4, 0, -0.36, 14.6 + i * 1.8);
+    bz(3.2, 0.2, 0.8, 0xcfc8b6, 0, -0.3, 14.2); bz(3.6, 0.1, 0.6, 0xbdb6a4, 0, -0.27, 14.0);
     [4, 7, 10, 13].forEach(i => { const z = 14.6 + i * 0.9; [-2, 2].forEach(x => { cyl(0.05, 0.05, 1.2, 0x333840, x, 0.1, z); lampMeshes.push(sph(0.14, 0xffe0a0, x, 0.75, z, 1, { emissive: 0xffc860, emissiveIntensity: 0.2 })); addGlow(x, 0.75, z, 2.2); }); });
     const fg = new THREE.PlaneGeometry(40, 28); disposables.push(fg);
     const marble = marbleTex(); disposables.push(marble); const floor = new THREE.Mesh(fg, mat(0xffffff, { map: marble, roughness: 0.32, metalness: 0.08 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
@@ -299,12 +288,13 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady, qu
 
     // ===== Furnitur ruangan =====
     type AddBox = (w: number, h: number, d: number, color: THREE.ColorRepresentation, x: number, y: number, z: number, o?: THREE.MeshStandardMaterialParameters) => THREE.Mesh;
-    const furn = (x: number, z: number, rotY: number, build: (add: AddBox) => void) => {
+    const furn = (x: number, z: number, rotY: number, build: (add: AddBox, g: THREE.Group) => void) => {
       const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = rotY; scene.add(g);
       build((w, h, d, color, lx, ly, lz, o = {}) => {
         const geo = new THREE.BoxGeometry(w, h, d); disposables.push(geo);
         const m = new THREE.Mesh(geo, mat(color, o)); m.position.set(lx, ly, lz); m.castShadow = true; m.receiveShadow = true; g.add(m); return m;
-      });
+      }, g);
+      return g;
     };
     const sofa = (x: number, z: number, rot: number, color: number) => furn(x, z, rot, add => {
       add(2.2, 0.4, 0.95, color, 0, 0.3, 0); add(2.2, 0.65, 0.25, color, 0, 0.75, -0.36); add(0.25, 0.6, 0.95, color, -1.1, 0.5, 0); add(0.25, 0.6, 0.95, color, 1.1, 0.5, 0);
@@ -423,6 +413,85 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady, qu
     flat(3.6, 12, 0xd9b98a, -18.2, 0.075, -6.7); furn(-19.3, -6.7, Math.PI / 2, add => { add(8, 1.05, 0.9, 0x3b2a1f, 0, 0.52, 0); add(8.2, 0.08, 1.1, 0xf0e6d2, 0, 1.08, 0); [-3, -1.5, 0, 1.5, 3].forEach(x => { add(0.5, 0.35, 0.4, 0x222222, x, 1.28, 0); add(0.25, 0.2, 0.25, 0xffffff, x + 0.5, 1.2, 0.1); }); });
     [-9.5, -8, -6.5, -5, -3.5].forEach(z => stool(-18.3, z)); roundTable(-17.2, -1.0);
 
+    // ===== Kawasan sekitar: pohon, industri, perumahan =====
+    type Inst = { m: THREE.Matrix4; c: THREE.Color };
+    const trunks: Inst[] = [], leaves: Inst[] = [];
+    const put = (list: Inst[], x: number, y: number, z: number, sx: number, sy: number, sz: number, color: number) => { list.push({ m: new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion(), new THREE.Vector3(sx, sy, sz)), c: new THREE.Color(color) }); };
+    const tree = (x: number, z: number, k = 1) => {
+      put(trunks, x, -0.5 + 0.9 * k, z, 0.22 * k, 1.8 * k, 0.22 * k, 0x6b4a2a);
+      [[0, 2.4, 0, 1.2], [0.7, 2.0, 0.3, 0.9], [-0.7, 2.1, -0.3, 0.95], [0.1, 3.1, 0, 0.8]].forEach(([dx, dy, dz, r], i) => put(leaves, x + dx * k, -0.5 + dy * k, z + dz * k, r * k, r * k, r * k, [0x3f8a3a, 0x4a9a42, 0x377a33, 0x56a84a][i]));
+    };
+    const bush = (x: number, z: number, k = 1) => { put(leaves, x, -0.2, z, 0.55 * k, 0.44 * k, 0.55 * k, 0x3a8a3a); put(leaves, x + 0.45 * k, -0.28, z + 0.1, 0.4 * k, 0.32 * k, 0.4 * k, 0x4a9a46); };
+    for (let z = -12; z <= 14; z += 3.2) { bush(-21.2, z, 1); bush(21.2, z, 1); }
+    for (let x = -18; x <= 18; x += 3.6) if (Math.abs(x) > 2.5) bush(x, 15.4, 0.9);
+    const bw = (w: number, h: number, d: number, color: THREE.ColorRepresentation, x: number, y: number, z: number, o: THREE.MeshStandardMaterialParameters = {}) => { const m = box(w, h, d, color, x, y, z, o); m.castShadow = false; return m; };
+    const COL = [0xc0392b, 0x2e86c1, 0x27ae60, 0xf1c40f, 0xe67e22, 0x7f8c8d, 0x8e44ad];
+
+    // Gudang / pabrik
+    const warehouse = (cx: number, cz: number, w: number, d: number, h: number, wall: number, roof: number, doorsFacing: 1 | -1 = -1) => {
+      bw(w, h, d, wall, cx, h / 2 - 0.5, cz); bw(w + 0.5, 0.5, d + 0.5, roof, cx, h - 0.25, cz);
+      bw(w * 0.9, 0.4, 0.4, 0x6a7078, cx, h + 0.1, cz);
+      const fx = cx + doorsFacing * (w / 2 + 0.06);
+      for (let i = 0; i < Math.max(2, Math.floor(d / 6)); i++) { const zz = cz - d / 2 + 3 + i * 6; bw(0.12, 3.6, 3.2, 0x4a6a8a, fx, 1.3, zz); [0.4, 1.0, 1.6, 2.2, 2.8].forEach(y => bw(0.14, 0.06, 3.1, 0x3a5a78, fx, y - 0.2, zz)); }
+      bw(0.12, 0.8, d * 0.8, 0x2a3a4a, fx, h - 1.4, cz);
+      for (let i = 0; i < 3; i++) { bw(1.6, 0.8, 1.6, 0x9aa0a8, cx - w / 4 + i * (w / 4), h + 0.4, cz + (i - 1) * d / 4); }
+    };
+    warehouse(49, -16, 14, 20, 7.5, 0xb8bcc2, 0x7a8088); warehouse(49, 12, 14, 18, 6.5, 0x9fb4c8, 0x6a7a88);
+    warehouse(0, -41, 24, 10, 7, 0xc2b8a0, 0x7a7466, 1); warehouse(-26, -41, 16, 10, 6, 0xa8b8a0, 0x6a7a66, 1);
+    [-32, 0, 32].forEach((x, i) => warehouse(x, 46, 18, 8, 6, [0xb0b4ba, 0xc2b2a2, 0xa6b6c2][i], 0x6a7078, 1));
+    // pabrik + cerobong
+    bw(12, 9, 9, 0xa8554a, 50, 4, 26.5); bw(12.6, 0.6, 9.6, 0x5a3a36, 50, 8.8, 26.5); bw(6, 3, 6, 0x8a4a42, 47, 10.3, 26.5);
+    cyl(0.9, 1.15, 16, 0xb0524a, 46.5, 7.5, 24); cyl(1.0, 1.0, 1.2, 0xf1ede0, 46.5, 12.5, 24); cyl(0.9, 1.15, 16, 0xb0524a, 52, 7.5, 24); cyl(1.0, 1.0, 1.2, 0xf1ede0, 52, 12.5, 24);
+    [0, 1, 2].forEach(i => bw(0.12, 2.2, 3, 0x7fb8e8, 43.94, 2.3, 22.5 + i * 3.2, { emissive: 0x2a6f99, emissiveIntensity: 0.4 }));
+    // silo & tangki
+    [44, 48, 52, 56].forEach(x => { cyl(2.1, 2.1, 12, 0xd8dadc, x, 5.5, -38, { metalness: 0.3 }); sph(2.1, 0xc0c4c8, x, 11.5, -38, 0.5); cyl(2.2, 2.2, 0.5, 0x8a9096, x, 2, -38); });
+    bw(14, 0.5, 0.6, 0x7a8088, 50, 9, -38); [-47, -41].forEach(z => cyl(3.2, 3.2, 5, 0x9aa8b4, 44, 2, z));
+    [[56, -45, 0xc0c8d0], [49, -45, 0xd0c8c0]].forEach(([x, z, c]) => cyl(3.4, 3.4, 4.5, c as number, x as number, 1.8, z as number));
+    // halaman kontainer + crane
+    [[43.5, -4], [43.5, 0], [50, -4], [50, 0], [56.5, -4], [56.5, 0]].forEach(([x, z], i) => { bw(6.1, 2.6, 2.4, COL[i % COL.length], x, 0.8, z); if (i % 2 === 0) bw(6.1, 2.6, 2.4, COL[(i + 3) % COL.length], x, 3.4, z); });
+    [43, 58].forEach(x => [-6.5, 2.5].forEach(z => bw(0.4, 9, 0.4, 0xd9a82a, x, 4, z))); bw(16, 0.6, 0.7, 0xd9a82a, 50.5, 8.6, -6.5); bw(16, 0.6, 0.7, 0xd9a82a, 50.5, 8.6, 2.5); [43, 58].forEach(x => bw(0.7, 0.6, 9.5, 0xd9a82a, x, 8.6, -2));
+    // tiang lampu sorot
+    const flood = (x: number, z: number) => { cyl(0.12, 0.16, 9, 0x555a62, x, 4, z); lampMeshes.push(bw(1.2, 0.5, 0.7, 0xfff4d0, x, 8.7, z, { emissive: 0xffe9a8, emissiveIntensity: 0.2 })); addGlow(x, 8.7, z, 6); };
+    flood(41, -7); flood(41, 3); flood(59, -7); flood(59, 3);
+    // lampu jalan
+    const streetLamp = (x: number, z: number, rot: number) => { cyl(0.08, 0.1, 6, 0x4a4f57, x, 2.5, z); const dx = Math.cos(rot) * 0.9, dz = Math.sin(rot) * 0.9; bw(Math.abs(dx) + 0.1, 0.1, Math.abs(dz) + 0.1, 0x4a4f57, x + dx / 2, 5.5, z + dz / 2); lampMeshes.push(bw(0.7, 0.2, 0.4, 0xfff4d0, x + dx, 5.4, z + dz, { emissive: 0xffe9a8, emissiveIntensity: 0.2 })); addGlow(x + dx, 5.4, z + dz, 4); };
+    for (let x = -54; x <= 54; x += 18) streetLamp(x, 31.2, 0);
+    [-22, -4, 14, 28].forEach(z => streetLamp(-45, z, 0)); [-20, 0, 20].forEach(z => streetLamp(32, z, 0));
+
+    // Mobil parkir
+    const car = (x: number, z: number, rotY: number, color: number) => furn(x, z, rotY, add => {
+      add(1.8, 0.7, 4.0, color, 0, 0.55, 0); add(1.6, 0.55, 2.1, 0xcfe0ec, 0, 1.15, -0.1, { roughness: 0.2 });
+      [-0.85, 0.85].forEach(sx => [-1.3, 1.3].forEach(sz => add(0.25, 0.6, 0.6, 0x1a1a1f, sx, 0.3, sz)));
+      add(0.3, 0.12, 0.05, 0xfff2b0, -0.6, 0.6, 2.01, { emissive: 0xfff2b0, emissiveIntensity: 0.3 }); add(0.3, 0.12, 0.05, 0xfff2b0, 0.6, 0.6, 2.01, { emissive: 0xfff2b0, emissiveIntensity: 0.3 });
+    });
+    [-13.5, -10.5, -7.5, 1.5, 7.5, 10.5].forEach((x, i) => car(x + 0, 24.5, i % 2 ? 0 : Math.PI, COL[i % COL.length]));
+
+    // Perumahan (di barat kawasan)
+    const HOUSE_COL = [0xf0e2c8, 0xe8d0b0, 0xd8e4ea, 0xf2d6d0, 0xdfe8cf, 0xf5ecd2];
+    const ROOF_COL = [0xb5523a, 0x7a5a4a, 0x56606a, 0xa04030];
+    const house = (x: number, z: number, rot: number, i: number) => furn(x, z, rot, (add, g) => {
+      add(5.4, 2.8, 4.6, HOUSE_COL[i % HOUSE_COL.length], 0, 1.4 - 0.5, 0);
+      const rg = new THREE.ConeGeometry(3.9, 1.9, 4); disposables.push(rg); const roof = new THREE.Mesh(rg, mat(ROOF_COL[i % ROOF_COL.length])); roof.rotation.y = Math.PI / 4; roof.scale.set(1.0, 1, 0.88); roof.position.y = 2.8 - 0.5 + 0.95; roof.castShadow = false; g.add(roof);
+      add(0.95, 1.9, 0.1, 0x6b4a32, 0, 0.45, 2.33); add(2.0, 0.12, 1.0, 0xd8d2c6, 0, -0.35, 2.7); add(1.8, 0.1, 0.9, 0xb5523a, 0, 2.2, 2.75);
+      [-1.7, 1.7].forEach(wx => { lampMeshes.push(add(1.0, 0.9, 0.08, 0xaed0ea, wx, 1.0, 2.33, { emissive: 0xffc860, emissiveIntensity: 0.2, roughness: 0.2 })); add(1.15, 0.08, 0.14, 0xffffff, wx, 0.5, 2.36); });
+      lampMeshes.push(add(0.9, 0.8, 0.08, 0xaed0ea, 2.0, 1.0, -2.33, { emissive: 0xffc860, emissiveIntensity: 0.2 }));
+      add(0.7, 1.5, 0.7, 0xa0583e, -1.6, 3.4, -0.8); // cerobong
+      add(8, 0.06, 7.6, 0x6aa04a, 0, -0.46, 0.3); // halaman rumput
+      add(7.6, 0.5, 0.08, 0xf2efe6, 0, -0.2, 3.75); add(0.08, 0.5, 7.4, 0xf2efe6, -3.8, -0.2, 0.2); add(0.08, 0.5, 7.4, 0xf2efe6, 3.8, -0.2, 0.2); // pagar putih
+      if (i % 2 === 0) { add(2.4, 0.1, 4.2, 0x9a9ea4, 3.4, -0.43, 1); }
+    });
+    [-20, -11, -2, 7, 16, 25].forEach((z, i) => { house(-42, z, -Math.PI / 2, i); house(-53.5, z + 2, Math.PI / 2, i + 3); tree(-39.4, z - 3.2, 0.9); tree(-56.8, z + 4.6, 1); bush(-44.4, z + 2.8, 0.9); bush(-51.2, z + 5, 0.9); });
+    [-58, -56].forEach(x => [-28, -10, 8, 26].forEach(z => tree(x - 2, z, 1.15)));
+
+    // Pohon pembatas
+    for (let i = 0; i < 12; i++) { tree(-58 + i * 2, 44 + (i % 2) * 1.4, 1); tree(40 + i * 1.7, -48 + (i % 2), 0.9); }
+    [-27, -20, 27, 20, -10, 10].forEach((x, i) => tree(x, -23 - (i % 2) * 1.8, 1));
+    const instance = (geo: THREE.BufferGeometry, list: Inst[]) => {
+      disposables.push(geo); const m = mat(0xffffff); const im = new THREE.InstancedMesh(geo, m, list.length);
+      list.forEach((it, i) => { im.setMatrixAt(i, it.m); im.setColorAt(i, it.c); }); im.castShadow = false; im.receiveShadow = false; im.frustumCulled = false; scene.add(im);
+    };
+    instance(new THREE.CylinderGeometry(0.8, 1.1, 1, 8), trunks); instance(new THREE.SphereGeometry(1, 10, 8), leaves);
+
     // Meja kerja
     const seat: Record<string, THREE.Vector3> = {};
     AGENTS.forEach(a => {
@@ -440,6 +509,25 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady, qu
     });
 
     mergeStatic(scene, new Set<THREE.Object3D>([...windows, ...lampMeshes]), disposables);
+
+    // Kendaraan bergerak & asap cerobong (dibuat setelah merge agar tetap bisa dianimasikan)
+    const drive = (color: number, truck: boolean, lane: number, speed: number, offset: number, dir: 1 | -1) => {
+      const g = furn(0, lane, dir > 0 ? Math.PI / 2 : -Math.PI / 2, add => {
+        if (truck) { add(2.2, 2.6, 6, 0xdadde0, 0, 1.6, -1.4); add(2.1, 1.7, 1.8, color, 0, 1.2, 2.3); add(1.9, 0.8, 0.1, 0xcfe0ec, 0, 1.7, 3.2); }
+        else { add(1.8, 0.7, 4.0, color, 0, 0.55, 0); add(1.6, 0.55, 2.1, 0xcfe0ec, 0, 1.15, -0.1); }
+        [-1, 1].forEach(sx => [-2.2, 0, 2.2].forEach(sz => add(0.25, 0.7, 0.7, 0x1a1a1f, sx * 0.95, 0.35, truck ? sz * 0.9 : sz * 0.6)));
+        add(0.3, 0.12, 0.05, 0xfff2b0, -0.6, 0.65, truck ? 3.25 : 2.01, { emissive: 0xfff2b0, emissiveIntensity: 0.3 }); add(0.3, 0.12, 0.05, 0xfff2b0, 0.6, 0.65, truck ? 3.25 : 2.01, { emissive: 0xfff2b0, emissiveIntensity: 0.3 });
+      });
+      anim.push(t => { g.position.x = ((((t * speed + offset) % 130) + 130) % 130 - 65) * dir; });
+    };
+    drive(0xc0392b, true, 38, 4.5, 10, 1); drive(0x2e86c1, false, 38, 6.5, 70, 1); drive(0xf1c40f, false, 34, 5.5, 40, -1); drive(0x27ae60, true, 34, 3.8, 100, -1);
+    drive(0x8e44ad, false, 36, 0, 0, 1);
+    [[46.5, 24], [52, 24]].forEach(([cx, cz]) => {
+      for (let k = 0; k < 5; k++) {
+        const sm = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshBasicMaterial({ color: 0xcfd2d6, transparent: true, opacity: 0.5, depthWrite: false, fog: false })); disposables.push(sm.geometry, sm.material as THREE.Material); scene.add(sm);
+        anim.push(t => { const ph = ((t * 0.18 + k / 5 + cx * 0.1) % 1); sm.position.set(cx + ph * 3.5, 15.5 + ph * 9, cz + ph * 1.5); const sc = 0.9 + ph * 2.6; sm.scale.setScalar(sc); (sm.material as THREE.MeshBasicMaterial).opacity = 0.55 * (1 - ph); });
+      }
+    });
 
     // Karakter
     const DOOR = new THREE.Vector3(0, 0, 13);

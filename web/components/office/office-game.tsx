@@ -65,7 +65,7 @@ export function OfficeGame({ live, anon = false }: { live: boolean; anon?: boole
           <div className="flex w-full flex-col items-end gap-2 sm:w-[340px]">
             <div className="flex gap-2">
               <Button variant="secondary" size="sm" className="pointer-events-auto" onClick={() => setMood(mood === "auto" ? "night" : mood === "night" ? "day" : "auto")} aria-label="Waktu cahaya">{mood === "night" ? <Moon /> : mood === "day" ? <Sun /> : <SunMoon />}{mood === "auto" ? "Otomatis" : mood === "night" ? "Malam" : "Siang"}</Button>
-              <Button variant="secondary" size="sm" className="pointer-events-auto" onClick={() => setQ(q === "auto" ? "lite" : q === "lite" ? "high" : "auto")} aria-label="Kualitas grafis">Grafis: {q === "auto" ? "Otomatis" : q === "lite" ? "Ringan" : "Tinggi"}</Button>
+              <Button variant="secondary" size="sm" className="pointer-events-auto" onClick={() => setQ(q === "auto" ? "lite" : q === "lite" ? "high" : "auto")} aria-label="Kualitas grafis">Grafis: {q === "auto" ? "Otomatis" : q === "lite" ? "Ringan" : "HD"}</Button>
               <Button variant="secondary" size="sm" className="pointer-events-auto" onClick={() => setShowLog(!showLog)}><ScrollText />Ringkasan</Button>
               <span className={cn(glass, "flex items-center gap-1.5 px-3 text-sm", sim.pending.length && "border-primary")}>
                 <Bell className={cn("size-4", sim.pending.length && "text-primary")} />{sim.pending.length}
