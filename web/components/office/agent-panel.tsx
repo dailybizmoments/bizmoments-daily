@@ -10,8 +10,8 @@ import { waitText, fmtTime, type Pending } from "@/lib/sim";
 type Decide = (id: string, d: "Disetujui" | "Revisi" | "Ditolak") => void;
 
 // Panel percakapan dengan satu agen: beri tugas, lihat hasil, putuskan persetujuan. Di-remount tiap ganti agen (key).
-export function AgentPanel({ agent, status, pending, now, live, onDecide, onClose }: {
-  agent: Agent; status: string; pending: Pending[]; now: number; live: boolean; onDecide: Decide; onClose: () => void;
+export function AgentPanel({ agent, status, pending, now, live, anon = false, onDecide, onClose }: {
+  agent: Agent; status: string; pending: Pending[]; now: number; live: boolean; anon?: boolean; onDecide: Decide; onClose: () => void;
 }) {
   const [input, setInput] = useState("");
   const [kunci, setKunci] = useState("");
@@ -63,7 +63,8 @@ export function AgentPanel({ agent, status, pending, now, live, onDecide, onClos
           <Textarea id="tugas" rows={4} value={input} onChange={e => setInput(e.target.value)} placeholder={agent.hint} className="min-h-[90px] text-sm" />
         </div>
         {!live && <Input type="password" value={kunci} onChange={e => setKunci(e.target.value)} placeholder="Kunci akses (mode demo)" aria-label="Kunci akses" autoComplete="off" />}
-        <Button className="w-full" onClick={kirim} disabled={loading}>{loading ? <Loader2 className="animate-spin" /> : <Send />}{loading ? `${agent.name} sedang bekerja…` : `Kirim ke ${agent.name}`}</Button>
+        {anon && <p className="rounded-md border bg-background p-2.5 text-xs">Kantor terbuka untuk semua orang. Untuk memberi tugas ke AI, <a href="/login" className="font-semibold underline">masuk dulu</a> agar kunci Claude tidak dipakai sembarang orang.</p>}
+        <Button className="w-full" onClick={kirim} disabled={loading || anon}>{loading ? <Loader2 className="animate-spin" /> : <Send />}{loading ? `${agent.name} sedang bekerja…` : `Kirim ke ${agent.name}`}</Button>
         {live && <p className="text-xs text-muted-foreground">Setiap tugas memakai 1 kredit.</p>}
         {note && <p role="status" className="rounded-md bg-warning/10 p-2 text-warning">{note}</p>}
         {out && <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-md border bg-background p-2.5 text-xs">{out}</pre>}

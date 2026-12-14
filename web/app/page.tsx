@@ -40,7 +40,7 @@ export default function Home() {
             <a href="#faq" className="hover:text-foreground">FAQ</a>
           </nav>
           <div className="flex items-center gap-2">
-            <Button asChild variant="ghost" size="sm"><Link href="/login">Masuk</Link></Button>
+            <Button asChild variant="ghost" size="sm"><Link href="/kantor">Kantor 3D</Link></Button>
             <Button asChild size="sm"><Link href="/dashboard">Buka dashboard</Link></Button>
           </div>
         </div>

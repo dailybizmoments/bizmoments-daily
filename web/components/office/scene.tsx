@@ -106,7 +106,7 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady }: 
     // Karakter
     const DOOR = new THREE.Vector3(0, 0, 13);
     const LOUNGE = AGENTS.map((_, i) => new THREE.Vector3(-3.6 + (i % 5) * 1.8, 0, -5.4 + Math.floor(i / 5) * 1.6));
-    type Actor = { g: THREE.Group; body: THREE.Mesh; head: THREE.Mesh; redraw: (...a: unknown[]) => void; bang: THREE.Sprite; status: string; wait: boolean; target: THREE.Vector3; placed: boolean; absent: boolean; idx: number };
+    type Actor = { g: THREE.Group; body: THREE.Mesh; head: THREE.Mesh; redraw: (...a: unknown[]) => void; bang: THREE.Sprite; status: string; wait: boolean; target: THREE.Vector3; placed: boolean; absent: boolean; idx: number; arms: THREE.Group[]; legs: THREE.Group[] };
     const actors: Record<string, Actor> = {};
     const eyeM = new THREE.MeshBasicMaterial({ color: 0x111111 }); disposables.push(eyeM);
     AGENTS.forEach((a, i) => {
@@ -115,6 +115,20 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady }: 
       const body = new THREE.Mesh(bg, mat(new THREE.Color(a.color))); body.position.y = 0.72; body.castShadow = true;
       const head = new THREE.Mesh(hg, mat(0xf0c9a4)); head.position.y = 1.55; head.castShadow = true;
       [-0.09, 0.09].forEach(dx => { const e = new THREE.Mesh(eg, eyeM); e.position.set(dx, 1.58, 0.22); g.add(e); });
+      // Rambut, tangan, kaki, cincin cahaya — supaya karakter lebih hidup
+      const hairCols = [0x1b1b22, 0x3b2416, 0x0f0f14, 0x6b3b1e, 0x2a1a3a, 0x151a2a, 0x4a2c12, 0x101018, 0x5a2a2a];
+      const hairG = new THREE.SphereGeometry(0.27, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.58); disposables.push(hairG);
+      const hair = new THREE.Mesh(hairG, mat(hairCols[i % hairCols.length])); hair.position.set(0, 0.03, -0.02); hair.rotation.x = -0.25; head.add(hair);
+      const limbG = new THREE.CapsuleGeometry(0.075, 0.42, 4, 8); disposables.push(limbG);
+      const mkLimb = (x: number, y: number, color: THREE.ColorRepresentation, parent: THREE.Object3D) => {
+        const pv = new THREE.Group(); pv.position.set(x, y, 0);
+        const m = new THREE.Mesh(limbG, mat(color)); m.position.y = -0.26; m.castShadow = true; pv.add(m); parent.add(pv); return pv;
+      };
+      const arms = [mkLimb(-0.38, 0.3, a.color, body), mkLimb(0.38, 0.3, a.color, body)];
+      const legs = [mkLimb(-0.14, 0.42, 0x23293a, g), mkLimb(0.14, 0.42, 0x23293a, g)];
+      const ringG = new THREE.RingGeometry(0.5, 0.62, 40); disposables.push(ringG);
+      const ring = new THREE.Mesh(ringG, new THREE.MeshBasicMaterial({ color: a.color, transparent: true, opacity: 0.75, side: THREE.DoubleSide })); disposables.push(ring.material as THREE.Material);
+      ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; g.add(ring);
       const lab = textSprite((gx, w, h, ...r) => {
         const [name, status, wait] = r as [string, string, boolean];
         gx.fillStyle = "#0b0f13e6"; gx.beginPath(); gx.roundRect(6, 6, w - 12, h - 12, 40); gx.fill();
@@ -127,7 +141,7 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady }: 
       bang.redraw(); bang.sp.position.y = 3.7; bang.sp.visible = false;
       g.add(body, head, lab.sp, bang.sp);
       g.position.copy(DOOR); g.visible = false; scene.add(g);
-      actors[a.id] = { g, body, head, redraw: lab.redraw, bang: bang.sp, status: "", wait: false, target: DOOR.clone(), placed: false, absent: true, idx: i };
+      actors[a.id] = { g, body, head, redraw: lab.redraw, bang: bang.sp, status: "", wait: false, target: DOOR.clone(), placed: false, absent: true, idx: i, arms, legs };
     });
 
     let selectedId: string | null = null;
@@ -190,8 +204,12 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady }: 
           d.normalize(); A.g.position.addScaledVector(d, Math.min(dist, 3.4 * dt));
           A.g.rotation.y = Math.atan2(d.x, d.z);
           A.body.position.y = 0.72 + Math.abs(Math.sin(elapsed * 11)) * 0.1;
+          const sw = Math.sin(elapsed * 11) * 0.7; A.legs[0].rotation.x = sw; A.legs[1].rotation.x = -sw; A.arms[0].rotation.x = -sw; A.arms[1].rotation.x = sw;
         } else {
           A.body.position.y = 0.72 + Math.sin(elapsed * 2 + A.idx) * 0.015;
+          A.legs.forEach(l => { l.rotation.x = 0; });
+          const work = !A.absent && A.status !== "Istirahat";
+          A.arms[0].rotation.x = work ? -1.0 + Math.sin(elapsed * 14 + A.idx) * 0.12 : 0; A.arms[1].rotation.x = work ? -1.0 + Math.cos(elapsed * 13 + A.idx) * 0.12 : 0;
           A.g.rotation.y = !A.absent && A.status !== "Istirahat" ? Math.PI : 0;
           if (A.absent) A.g.visible = false;
         }

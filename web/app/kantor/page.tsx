@@ -1,13 +1,19 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { requireSession } from "@/lib/data";
+import { createClient } from "@/lib/supabase/server";
+import { hasSupabase } from "@/lib/supabase/config";
 import { OfficeGame } from "@/components/office/office-game";
 
 export const metadata: Metadata = { title: "Kantor 3D — Studio Klip" };
 
+// Kantor terbuka untuk umum (tanpa login). Hanya memberi tugas ke AI yang butuh login.
 async function Gate() {
-  const { live } = await requireSession();
-  return <OfficeGame live={live} />;
+  let live = false, anon = false;
+  if (hasSupabase) {
+    const { data } = await (await createClient()).auth.getUser();
+    live = Boolean(data.user); anon = !data.user;
+  }
+  return <OfficeGame live={live || anon} anon={anon} />;
 }
 
 export default function KantorPage() {

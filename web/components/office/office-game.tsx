@@ -14,9 +14,9 @@ import { cn } from "@/lib/utils";
 const NO_DEC: Decisions = {};
 const glass = "pointer-events-auto rounded-xl border bg-card/80 shadow-xl backdrop-blur";
 
-export function OfficeGame({ live }: { live: boolean }) {
+export function OfficeGame({ live, anon = false }: { live: boolean; anon?: boolean }) {
   const [now, setNow] = useState(DAY_START);
-  const [playing, setPlaying] = useState(false);
+  const [playing, setPlaying] = useState(true);
   const [speed, setSpeed] = useState(1);
   const [dec, setDec] = useStored<Decisions>("kantor.decisions", NO_DEC);
   const [selected, setSelected] = useState<string | null>(null);
@@ -28,13 +28,13 @@ export function OfficeGame({ live }: { live: boolean }) {
 
   useEffect(() => {
     if (!playing) return;
-    const id = setInterval(() => setNow(n => Math.min(n + 5, DAY_END)), 800 / speed);
+    const id = setInterval(() => setNow(n => (n >= DAY_END + 30 ? DAY_START : Math.min(n + 5, DAY_END + 30))), 800 / speed);
     return () => clearInterval(id);
   }, [playing, speed]);
-  const running = playing && now < DAY_END;
+  const running = playing;
 
   const decide = (id: string, d: "Disetujui" | "Revisi" | "Ditolak") => setDec({ ...dec, [id]: { d, t: now } });
-  const toggle = () => { if (now >= DAY_END) setNow(DAY_START); setPlaying(!running); };
+  const toggle = () => setPlaying(!running);
   const reset = () => { setDec(NO_DEC); setNow(DAY_START); setPlaying(false); setSelected(null); };
   const agent = selected ? agentById(selected) : undefined;
 
@@ -96,7 +96,7 @@ export function OfficeGame({ live }: { live: boolean }) {
         {/* Bawah: panel agen + petunjuk */}
         <div className="flex items-end justify-between gap-3">
           {agent
-            ? <AgentPanel key={agent.id} agent={agent} status={sim.state[agent.id]} pending={sim.pending.filter(p => p.who === agent.id)} now={now} live={live} onDecide={decide} onClose={() => setSelected(null)} />
+            ? <AgentPanel key={agent.id} agent={agent} status={sim.state[agent.id]} pending={sim.pending.filter(p => p.who === agent.id)} now={now} live={live} anon={anon} onDecide={decide} onClose={() => setSelected(null)} />
             : <p className="pointer-events-none rounded-full bg-background/70 px-3 py-1 text-xs text-muted-foreground">Seret untuk memutar · scroll untuk zoom · klik karyawan untuk memberi tugas</p>}
         </div>
       </div>

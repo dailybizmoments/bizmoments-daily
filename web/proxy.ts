@@ -19,7 +19,7 @@ export async function proxy(request: NextRequest) {
   });
   const { data } = await supabase.auth.getUser();
   // Pengunjung belum login dialihkan di sini (status 307), sebelum halaman dirender.
-  if (!data.user && (request.nextUrl.pathname.startsWith("/dashboard") || request.nextUrl.pathname.startsWith("/kantor"))) {
+  if (!data.user && (request.nextUrl.pathname.startsWith("/dashboard"))) {
     return NextResponse.redirect(new URL("/login", request.url));
   }
   return response;
