@@ -9,7 +9,7 @@ import { SignOutButton } from "@/components/sign-out-button";
 
 const NAV = [
   { href: "/dashboard", label: "Ringkasan", icon: LayoutDashboard },
-  { href: "/dashboard/kantor", label: "Kantor", icon: Building2 },
+  { href: "/kantor", label: "Kantor 3D", icon: Building2 },
   { href: "/dashboard/proyek", label: "Proyek", icon: FolderOpen },
   { href: "/dashboard/klip-baru", label: "Klip baru", icon: Plus },
   { href: "/dashboard/kredit", label: "Kredit", icon: Coins },

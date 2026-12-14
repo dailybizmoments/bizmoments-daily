@@ -1,0 +1,105 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { ArrowLeft, Bell, Pause, Play, RotateCcw, ScrollText } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { OfficeScene } from "@/components/office/scene";
+import { AgentPanel } from "@/components/office/agent-panel";
+import { agentById } from "@/lib/agents";
+import { DAY_END, DAY_START, URGENT_AFTER, computeSim, fmtTime, waitText, type Decisions } from "@/lib/sim";
+import { useStored } from "@/lib/use-stored";
+import { cn } from "@/lib/utils";
+
+const NO_DEC: Decisions = {};
+const glass = "pointer-events-auto rounded-xl border bg-card/80 shadow-xl backdrop-blur";
+
+export function OfficeGame({ live }: { live: boolean }) {
+  const [now, setNow] = useState(DAY_START);
+  const [playing, setPlaying] = useState(false);
+  const [speed, setSpeed] = useState(1);
+  const [dec, setDec] = useStored<Decisions>("kantor.decisions", NO_DEC);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [showLog, setShowLog] = useState(false);
+  const [gl, setGl] = useState<boolean | null>(null);
+
+  const sim = useMemo(() => computeSim(dec, now), [dec, now]);
+  const phase = now < DAY_START + 30 ? "Persiapan" : now < DAY_END ? "Jam kerja" : "Selesai";
+
+  useEffect(() => {
+    if (!playing) return;
+    const id = setInterval(() => setNow(n => Math.min(n + 5, DAY_END)), 800 / speed);
+    return () => clearInterval(id);
+  }, [playing, speed]);
+  const running = playing && now < DAY_END;
+
+  const decide = (id: string, d: "Disetujui" | "Revisi" | "Ditolak") => setDec({ ...dec, [id]: { d, t: now } });
+  const toggle = () => { if (now >= DAY_END) setNow(DAY_START); setPlaying(!running); };
+  const reset = () => { setDec(NO_DEC); setNow(DAY_START); setPlaying(false); setSelected(null); };
+  const agent = selected ? agentById(selected) : undefined;
+
+  return (
+    <div className="fixed inset-0 overflow-hidden bg-[#0c1116]">
+      <OfficeScene state={sim.state} waiting={sim.waiting} selected={selected} now={now} onPick={setSelected} onReady={setGl} />
+
+      {gl === false && (
+        <div className="absolute inset-0 z-20 grid place-items-center bg-background p-6 text-center">
+          <div><p className="mb-3">Browser ini tidak mendukung WebGL, jadi kantor 3D tidak bisa ditampilkan.</p>
+            <Button asChild><Link href="/dashboard/kantor">Buka versi tabel</Link></Button></div>
+        </div>
+      )}
+
+      <div className="pointer-events-none absolute inset-0 z-10 flex flex-col p-3 sm:p-4">
+        {/* Bar atas */}
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className={cn(glass, "flex flex-wrap items-center gap-2 px-3 py-2")}>
+            <Button asChild variant="ghost" size="sm"><Link href="/dashboard"><ArrowLeft />Dashboard</Link></Button>
+            <span className="text-2xl font-bold tabular-nums">{fmtTime(now)}</span>
+            <span className="hidden text-xs text-muted-foreground sm:inline">{phase}</span>
+            <Button variant="secondary" size="icon" className="size-8" onClick={toggle} aria-label={running ? "Jeda" : "Putar"}>{running ? <Pause /> : <Play />}</Button>
+            <Button variant="secondary" size="sm" onClick={() => setSpeed(speed === 1 ? 2 : speed === 2 ? 4 : 1)}>{speed}×</Button>
+            <input type="range" min={DAY_START} max={DAY_END} step={5} value={now} onChange={e => setNow(+e.target.value)} aria-label="Waktu simulasi" className="w-28 accent-primary sm:w-44" />
+            <Button variant="ghost" size="icon" className="size-8" onClick={reset} aria-label="Reset"><RotateCcw /></Button>
+          </div>
+
+          <div className="flex w-full flex-col items-end gap-2 sm:w-[340px]">
+            <div className="flex gap-2">
+              <Button variant="secondary" size="sm" className="pointer-events-auto" onClick={() => setShowLog(!showLog)}><ScrollText />Ringkasan</Button>
+              <span className={cn(glass, "flex items-center gap-1.5 px-3 text-sm", sim.pending.length && "border-primary")}>
+                <Bell className={cn("size-4", sim.pending.length && "text-primary")} />{sim.pending.length}
+              </span>
+            </div>
+            {sim.pending.slice(0, 3).map(p => {
+              const late = now - p.t >= URGENT_AFTER;
+              return (
+                <div key={p.id} className={cn(glass, "w-full border-l-4 p-3 text-sm", late ? "border-l-warning" : "border-l-primary")}>
+                  <p><b>{agentById(p.who)?.name}</b> · {fmtTime(p.t)}{late && <span className="text-warning"> · mendesak, menunggu {waitText(now - p.t)}</span>}</p>
+                  <p className="my-1 text-muted-foreground">{p.text}</p>
+                  <div className="flex gap-2">
+                    <Button size="sm" variant="success" onClick={() => decide(p.id, "Disetujui")}>Setujui</Button>
+                    <Button size="sm" variant="secondary" onClick={() => decide(p.id, "Revisi")}>Revisi</Button>
+                    <Button size="sm" variant="secondary" onClick={() => decide(p.id, "Ditolak")}>Tolak</Button>
+                  </div>
+                </div>
+              );
+            })}
+            {showLog && (
+              <div className={cn(glass, "max-h-64 w-full overflow-y-auto p-3 text-sm")}>
+                {sim.logs.length ? <ul className="space-y-1.5">{sim.logs.slice().reverse().map((l, i) => <li key={i}><span className="mr-2 text-muted-foreground">{fmtTime(l.t)}</span>{l.text}</li>)}</ul> : <p className="text-muted-foreground">Belum ada aktivitas.</p>}
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="flex-1" />
+
+        {/* Bawah: panel agen + petunjuk */}
+        <div className="flex items-end justify-between gap-3">
+          {agent
+            ? <AgentPanel key={agent.id} agent={agent} status={sim.state[agent.id]} pending={sim.pending.filter(p => p.who === agent.id)} now={now} live={live} onDecide={decide} onClose={() => setSelected(null)} />
+            : <p className="pointer-events-none rounded-full bg-background/70 px-3 py-1 text-xs text-muted-foreground">Seret untuk memutar · scroll untuk zoom · klik karyawan untuk memberi tugas</p>}
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -56,3 +56,9 @@ Data akun, riwayat, dan kunci tersimpan di localStorage perangkatmu saja.
 ## Catatan
 - Reza tidak mengolah file video; ia menghasilkan instruksi edit (mis. perintah FFmpeg). Pengeditan nyata butuh editor/otomasi video terpisah.
 - Posting ke IG/YouTube/Whop tetap manual atau lewat penjadwal resmi; ikuti aturan platform dan campaign.
+
+## Kantor 3D (`/kantor`)
+
+Halaman layar penuh bergaya game: kantor 3D dengan 9 karyawan AI yang berjalan,
+jam simulasi, notifikasi persetujuan Owner, dan panel untuk memberi tugas ke agen
+(klik karyawan). Perlu login. Versi tabel ada di `/dashboard/kantor`.
