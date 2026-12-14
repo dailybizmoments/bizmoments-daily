@@ -107,6 +107,29 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady }: 
 
     // Slab gedung melayang, lantai marmer, dinding
     box(41, 1, 29.4, 0x3b2d22, 0, -0.55, 0.7); box(41.4, 0.1, 29.8, 0xc9a24a, 0, -0.11, 0.7, { metalness: 0.6, roughness: 0.4 }).castShadow = false;
+    // Lahan hijau di sekeliling gedung
+    box(66, 1.3, 54, 0x6b4a32, 0, -1.15, 1.5).castShadow = false;
+    box(66, 0.16, 54, 0x4f9a3a, 0, -0.58, 1.5).castShadow = false;
+    box(66.3, 0.1, 54.3, 0x3f7d2e, 0, -0.66, 1.5).castShadow = false;
+    // jalan setapak batu dari pintu masuk
+    for (let i = 0; i < 6; i++) box(2.6, 0.08, 1.5, i % 2 ? 0xcfc8b6 : 0xbdb6a4, 0, -0.46, 14.6 + i * 1.8).castShadow = false;
+    box(3.2, 0.2, 0.8, 0xcfc8b6, 0, -0.3, 14.2); box(3.6, 0.1, 0.6, 0xbdb6a4, 0, -0.25, 14.0);
+    const tree = (x: number, z: number, k = 1) => {
+      cyl(0.18 * k, 0.26 * k, 1.8 * k, 0x6b4a2a, x, -0.5 + 0.9 * k, z);
+      [[0, 2.4, 0, 1.2], [0.7, 2.0, 0.3, 0.9], [-0.7, 2.1, -0.3, 0.95], [0.1, 3.1, 0, 0.8]].forEach(([dx, dy, dz, r], i) => sph(r * k, [0x3f8a3a, 0x4a9a42, 0x377a33, 0x56a84a][i], x + dx * k, -0.5 + dy * k, z + dz * k, 1));
+    };
+    const bush = (x: number, z: number, k = 1) => { sph(0.55 * k, 0x3a8a3a, x, -0.2, z, 0.8); sph(0.4 * k, 0x4a9a46, x + 0.45 * k, -0.28, z + 0.1, 0.8); };
+    for (let i = 0; i < 9; i++) { tree(-27 + (i % 3) * 2.4, -16 + i * 3.6, 1 + (i % 4) * 0.12); tree(25 + (i % 3) * 2.4, -15 + i * 3.7, 1 + ((i + 1) % 4) * 0.12); }
+    [-20, -14, -8, 8, 14, 20, 26].forEach((x, i) => tree(x * 1.05, -19 - (i % 2) * 1.5, 1.1));
+    [-26, -21, -15, -9, 9, 15, 21, 26].forEach((x, i) => { tree(x, 20 + (i % 3) * 1.6, 0.95); });
+    for (let z = -12; z <= 14; z += 3.2) { bush(-21.2, z, 1); bush(21.2, z, 1); }
+    for (let x = -18; x <= 18; x += 3.6) if (Math.abs(x) > 2.5) bush(x, 15.4, 0.9);
+    let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    for (let i = 0; i < 120; i++) {
+      const fx = (rnd() - 0.5) * 62, fz = -24 + rnd() * 52; if (Math.abs(fx) < 20.8 && fz > -14.6 && fz < 15) continue; if (Math.abs(fx) < 1.6 && fz > 14) continue;
+      sph(0.11, [0xffd23a, 0xff6a8a, 0xffffff, 0xb28aff][i % 4], fx, -0.42, fz, 0.8);
+    }
+    [4, 7, 10, 13].forEach(i => { const z = 14.6 + i * 0.9; cyl(0.05, 0.05, 1.2, 0x333840, -2, 0.1, z); sph(0.14, 0xffe0a0, -2, 0.75, z, 1, { emissive: 0xffc860, emissiveIntensity: 1.4 }); cyl(0.05, 0.05, 1.2, 0x333840, 2, 0.1, z); sph(0.14, 0xffe0a0, 2, 0.75, z, 1, { emissive: 0xffc860, emissiveIntensity: 1.4 }); });
     const fg = new THREE.PlaneGeometry(40, 28); disposables.push(fg);
     const floor = new THREE.Mesh(fg, mat(0xe6dfd0, { roughness: 0.4 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
     [-14, 0, 14].forEach(x => flat(0.12, 28, 0xc9a24a, x, 0.01, 0)); // garis emas lantai
