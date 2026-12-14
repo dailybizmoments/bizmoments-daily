@@ -13,11 +13,11 @@ const DESKS: Record<string, [number, number]> = {
   arya: [-10, -8.2], nadia: [10, -8.2], bayu: [-13, 1.6], sinta: [-9, 1.6], reza: [-5, 1.6], wulan: [10, 1.6], galih: [-6, 9.6], dinda: [0, 9.6], putri: [6, 9.6],
 };
 const ZONES: Record<string, { c: [number, number]; size: [number, number]; color: number }> = {
-  "Ruang Pimpinan": { c: [-10, -7], size: [9, 6.5], color: 0x2a2433 },
-  Riset: { c: [10, -7], size: [9, 6.5], color: 0x1d3140 },
-  Produksi: { c: [-9, 2.5], size: [14, 6.5], color: 0x2a2a1e },
-  "Tinjau & QA": { c: [10, 2.5], size: [9, 6.5], color: 0x2e2a1a },
-  "Tayang & Distribusi": { c: [0, 10.5], size: [20, 6], color: 0x1d2c24 },
+  "Ruang Pimpinan": { c: [-10, -7], size: [9, 6.5], color: 0x7a5a3e },
+  Riset: { c: [10, -7], size: [9, 6.5], color: 0xcdbfa3 },
+  Produksi: { c: [-9, 2.5], size: [14, 6.5], color: 0xc9a56f },
+  "Tinjau & QA": { c: [10, 2.5], size: [9, 6.5], color: 0xd3c6a8 },
+  "Tayang & Distribusi": { c: [-1, 10.5], size: [22, 6], color: 0xcfc3a6 },
 };
 
 const lerpColor = (a: number, b: number, t: number) => new THREE.Color(a).lerp(new THREE.Color(b), t);
@@ -50,62 +50,149 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady }: 
     renderer.domElement.style.cssText = "display:block;width:100%;height:100%;touch-action:none";
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x1b2a38);
-    scene.fog = new THREE.Fog(0x1b2a38, 40, 75);
+    scene.background = new THREE.Color(0x0b1230);
+    scene.fog = new THREE.Fog(0x0b1230, 70, 130);
     const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 200);
     const narrow = el.clientWidth < 820;
-    camera.position.set(-1, narrow ? 40 : 22, narrow ? 42 : 27);
+    camera.position.set(1, narrow ? 46 : 27, narrow ? 48 : 31);
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.target.set(-1, 0, 2);
+    controls.target.set(1, 0, 2);
     controls.enableDamping = true; controls.maxPolarAngle = Math.PI / 2.15; controls.minDistance = 5; controls.maxDistance = 80;
 
-    const hemi = new THREE.HemisphereLight(0xcfe8ff, 0x1b2a33, 1.1); scene.add(hemi);
+    const hemi = new THREE.HemisphereLight(0xfff1d6, 0x6b5a48, 1.15); scene.add(hemi);
     const sun = new THREE.DirectionalLight(0xffffff, 1.6);
     sun.position.set(-10, 22, 12); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
     Object.assign(sun.shadow.camera, { left: -22, right: 22, top: 16, bottom: -16, near: 1, far: 60 });
     scene.add(sun);
 
     const disposables: { dispose: () => void }[] = [];
+    const anim: ((t: number) => void)[] = [];
     const mat = (color: THREE.ColorRepresentation, o: THREE.MeshStandardMaterialParameters = {}) => { const m = new THREE.MeshStandardMaterial({ color, roughness: 0.75, metalness: 0.05, ...o }); disposables.push(m); return m; };
     const box = (w: number, h: number, d: number, color: THREE.ColorRepresentation, x: number, y: number, z: number, o: THREE.MeshStandardMaterialParameters = {}) => {
       const g = new THREE.BoxGeometry(w, h, d); disposables.push(g);
       const m = new THREE.Mesh(g, mat(color, o)); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; scene.add(m); return m;
     };
 
-    // Lantai, dinding, jendela
+    // Helper bentuk
+    const cyl = (rt: number, rb: number, h: number, color: THREE.ColorRepresentation, x: number, y: number, z: number, o: THREE.MeshStandardMaterialParameters = {}) => {
+      const g = new THREE.CylinderGeometry(rt, rb, h, 24); disposables.push(g);
+      const m = new THREE.Mesh(g, mat(color, o)); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; scene.add(m); return m;
+    };
+    const sph = (r: number, color: THREE.ColorRepresentation, x: number, y: number, z: number, sy = 1, o: THREE.MeshStandardMaterialParameters = {}) => {
+      const g = new THREE.SphereGeometry(r, 14, 10); disposables.push(g);
+      const m = new THREE.Mesh(g, mat(color, o)); m.position.set(x, y, z); m.scale.y = sy; m.castShadow = true; scene.add(m); return m;
+    };
+    const flat = (w: number, d: number, color: THREE.ColorRepresentation, x: number, y: number, z: number) => box(w, 0.1, d, color, x, y, z).castShadow = false;
+    const plant = (x: number, z: number, k = 1) => {
+      cyl(0.28 * k, 0.22 * k, 0.5 * k, 0x6b4a32, x, 0.25 * k, z);
+      [[0, 0.85, 0, 0.42], [0.16, 1.1, 0.08, 0.32], [-0.15, 1.0, -0.1, 0.34], [0.05, 1.3, -0.05, 0.25]].forEach(([dx, dy, dz, r]) => sph(r * k, 0x3f7d3a, x + dx * k, dy * k, z + dz * k, 1.1));
+    };
+    const glass = (w: number, d: number, x: number, z: number) => {
+      box(w, 1.5, d, 0xbfe4ff, x, 0.85, z, { transparent: true, opacity: 0.22, roughness: 0.1 }).castShadow = false;
+      box(w + 0.05, 0.08, d + 0.05, 0xc9a24a, x, 1.62, z, { metalness: 0.6, roughness: 0.35 }).castShadow = false;
+    };
+    const stool = (x: number, z: number) => { cyl(0.2, 0.2, 0.08, 0x2b1f17, x, 0.72, z); cyl(0.04, 0.04, 0.7, 0x333840, x, 0.35, z); };
+    const roundTable = (x: number, z: number) => {
+      cyl(0.6, 0.6, 0.07, 0x3a2a1e, x, 0.78, z); cyl(0.06, 0.1, 0.78, 0x2a2018, x, 0.39, z);
+      sph(0.1, 0x3f7d3a, x, 0.9, z); 
+      [0.4, 2.5, 4.6].forEach(a => {
+        const cx = x + Math.cos(a) * 1.05, cz = z + Math.sin(a) * 1.05, th = Math.PI / 2 - a;
+        box(0.5, 0.08, 0.5, 0x3b2a1f, cx, 0.5, cz).rotation.y = th; box(0.05, 0.5, 0.05, 0x2a2018, cx, 0.25, cz);
+        const bk = box(0.5, 0.55, 0.07, 0x3b2a1f, x + Math.cos(a) * 1.28, 0.8, z + Math.sin(a) * 1.28); bk.rotation.y = th;
+      });
+    };
+    const lounger = (x: number, z: number) => {
+      box(0.75, 0.16, 1.9, 0xf4f1ea, x, 0.4, z); const bk = box(0.75, 0.12, 0.8, 0xf4f1ea, x, 0.75, z - 1.1); bk.rotation.x = -0.9;
+      box(0.06, 0.4, 1.7, 0xa8a8a8, x - 0.33, 0.2, z); box(0.06, 0.4, 1.7, 0xa8a8a8, x + 0.33, 0.2, z);
+    };
+
+    // Slab gedung melayang, lantai marmer, dinding
+    box(41, 1, 29.4, 0x3b2d22, 0, -0.55, 0.7); box(41.4, 0.1, 29.8, 0xc9a24a, 0, -0.11, 0.7, { metalness: 0.6, roughness: 0.4 }).castShadow = false;
     const fg = new THREE.PlaneGeometry(40, 28); disposables.push(fg);
-    const floor = new THREE.Mesh(fg, mat(0x16222a)); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
-    const grid = new THREE.GridHelper(40, 40, 0x24343e, 0x1c2a33); grid.position.y = 0.01; scene.add(grid);
-    box(40, 3, 0.3, 0x1f2d36, 0, 1.5, -14); box(0.3, 3, 28, 0x1f2d36, -20, 1.5, 0);
+    const floor = new THREE.Mesh(fg, mat(0xe6dfd0, { roughness: 0.4 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+    [-14, 0, 14].forEach(x => flat(0.12, 28, 0xc9a24a, x, 0.01, 0)); // garis emas lantai
+    box(40, 3.4, 0.3, 0xd9c9ad, 0, 1.7, -14); box(0.3, 3.4, 28, 0xd9c9ad, -20, 1.7, 0);
+    box(40, 0.25, 0.4, 0x6b4a32, 0, 0.12, -13.9); box(0.4, 0.25, 28, 0x6b4a32, -19.9, 0.12, 0);
     const windows: THREE.Mesh[] = [];
-    for (let i = 0; i < 5; i++) windows.push(box(3.2, 1.6, 0.1, 0x7fd0ff, -14 + i * 7, 1.7, -13.8, { emissive: 0x2a6f99, emissiveIntensity: 0.7 }));
+    [-15, -9, 9, 15].forEach(x => windows.push(box(3.6, 1.8, 0.1, 0x7fb8e8, x, 1.9, -13.8, { emissive: 0x2a6f99, emissiveIntensity: 0.7 })));
 
+    // Papan logo & resepsionis
+    box(7.6, 2.5, 0.12, 0xc9a24a, 0, 2.0, -13.72, { metalness: 0.7, roughness: 0.3 }); box(7.2, 2.1, 0.14, 0x14181f, 0, 2.0, -13.65);
+    { const { sp, redraw } = textSprite((g) => {
+        g.fillStyle = "#e8c36a"; g.beginPath(); g.roundRect(60, 60, 140, 140, 28); g.fill();
+        g.fillStyle = "#14181f"; g.font = "800 110px system-ui,sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("k.", 130, 135);
+        g.fillStyle = "#f3e4bd"; g.font = "800 92px system-ui,sans-serif"; g.textAlign = "left"; g.fillText("Studio Klip", 240, 110);
+        g.fillStyle = "#b99a55"; g.font = "500 36px system-ui,sans-serif"; g.fillText("AI VIDEO CLIPPING OFFICE", 244, 178);
+      }, 800, 260, 6.4); redraw(); sp.position.set(0, 2.0, -13.4); scene.add(sp); }
+    box(5, 1.05, 0.9, 0x5a3c26, 0, 0.52, -11.6); box(5.2, 0.08, 1.1, 0xe9dfc9, 0, 1.08, -11.6);
+    box(0.7, 0.45, 0.05, 0x111418, 0.9, 1.4, -11.8); box(0.1, 0.25, 0.1, 0x111418, 0.9, 1.2, -11.8);
+    box(2.2, 0.02, 1.2, 0x7a5a3e, 0, 0.02, -9.9).castShadow = false; // keset
+
+    // Zona lantai
     Object.entries(ZONES).forEach(([name, z]) => {
-      box(z.size[0], 0.12, z.size[1], z.color, z.c[0], 0.06, z.c[1]).castShadow = false;
-      const { sp, redraw } = textSprite((g, w, h) => { g.fillStyle = "#9db6c4"; g.font = "700 44px system-ui,sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(name.toUpperCase(), w / 2, h / 2); }, 640, 80, 6.4);
-      redraw(); sp.position.set(z.c[0], 0.5, z.c[1] - z.size[1] / 2 + 0.4); scene.add(sp);
+      flat(z.size[0], z.size[1], z.color, z.c[0], 0.06, z.c[1]);
+      const { sp, redraw } = textSprite((g, w, h) => { g.fillStyle = "#5a4630"; g.font = "700 44px system-ui,sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(name.toUpperCase(), w / 2, h / 2); }, 640, 80, 5.6);
+      redraw(); sp.position.set(z.c[0], 0.3, z.c[1] - z.size[1] / 2 + 0.4); scene.add(sp);
     });
-    box(6, 0.12, 4, 0x2b3a44, 0, 0.06, -6.5).castShadow = false;
-    box(3.2, 0.6, 1, 0x4a5d6a, 0, 0.3, -8); box(3.2, 0.9, 0.3, 0x4a5d6a, 0, 0.75, -8.4); box(1.4, 0.35, 0.9, 0x8a6d4b, 0, 0.18, -6.3);
-    { const { sp, redraw } = textSprite((g, w, h) => { g.fillStyle = "#9db6c4"; g.font = "700 44px system-ui,sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("LOUNGE", w / 2, h / 2); }, 640, 80, 4); redraw(); sp.position.set(0, 0.5, -4.7); scene.add(sp); }
-    box(3, 0.05, 1.2, 0x3a4a55, 0, 0.03, 13).castShadow = false;
+    // Sekat kaca bergaris emas
+    glass(0.1, 6.5, -5.5, -7); glass(0.1, 6.5, 5.5, -7); glass(9, 0.1, -10, -3.75); glass(9, 0.1, 10, -3.75);
 
-    // Meja
+    // Kafe / pantry (tengah)
+    flat(9.4, 5.2, 0xc9a56f, 0, 0.07, -5.2);
+    box(5.4, 1.05, 0.9, 0x3b2a1f, 0, 0.52, -6.9); box(5.6, 0.08, 1.1, 0xf0e6d2, 0, 1.08, -6.9);
+    box(0.7, 0.4, 0.05, 0x111418, -1.6, 1.35, -6.9); box(0.45, 0.35, 0.4, 0x222222, 1.2, 1.28, -6.9);
+    [-2, -1, 0, 1, 2].forEach(i => stool(i * 1.05, -5.95));
+    box(4.2, 1.9, 0.4, 0x6b4a32, -0.6, 0.95, -7.9);
+    [0.5, 1.1, 1.7].forEach((y, r) => [-2.4, -1.5, -0.6, 0.3, 1.2].forEach((x, c) => box(0.5, 0.3, 0.25, [0xb8863b, 0xcfc5ae, 0x8a3b2a, 0x3b6a4a][(r + c) % 4], x - 0.2, y, -7.75)));
+    box(1, 1.9, 0.8, 0xb9c6cf, 3.0, 0.95, -7.8, { metalness: 0.3 }); box(0.9, 1.1, 0.05, 0x7fd0ff, 3.0, 1.0, -7.38, { emissive: 0x2a8ac0, emissiveIntensity: 0.4 }).castShadow = false;
+    box(0.9, 1.1, 0.7, 0x6b4a32, 4.1, 0.55, -7.7);
+    roundTable(-3.1, -3.6); roundTable(0.4, -3.2); roundTable(3.3, -4.2);
+    plant(-4.4, -7.4, 1.1); plant(4.5, -2.7);
+
+    // Dek kolam renang
+    box(9, 0.16, 7.6, 0xa87a4a, 15.5, 0.08, 10.2); [-3.5, -2.5, -1.5, -0.5, 0.5, 1.5, 2.5, 3.5].forEach(i => flat(9, 0.03, 0x8e6438, 15.5, 0.17, 10.2 + i)); 
+    box(5.8, 0.22, 4.2, 0xf1eee6, 15.2, 0.2, 9.4); // bibir kolam
+    const wc = document.createElement("canvas"); wc.width = wc.height = 256; const wg = wc.getContext("2d")!;
+    wg.fillStyle = "#1ea7e0"; wg.fillRect(0, 0, 256, 256); wg.strokeStyle = "rgba(255,255,255,.55)"; wg.lineWidth = 2;
+    for (let k = 0; k < 26; k++) { wg.beginPath(); const cx = Math.random() * 256, cy = Math.random() * 256; wg.ellipse(cx, cy, 14 + Math.random() * 18, 8 + Math.random() * 10, Math.random() * 3, 0, 7); wg.stroke(); }
+    const poolTex = new THREE.CanvasTexture(wc); poolTex.wrapS = poolTex.wrapT = THREE.RepeatWrapping; poolTex.repeat.set(2, 1.4); poolTex.colorSpace = THREE.SRGBColorSpace; disposables.push(poolTex);
+    const pg = new THREE.PlaneGeometry(5.2, 3.6); disposables.push(pg);
+    const pool = new THREE.Mesh(pg, mat(0xffffff, { map: poolTex, emissive: 0x0a6ea0, emissiveIntensity: 0.45, roughness: 0.15 })); pool.rotation.x = -Math.PI / 2; pool.position.set(15.2, 0.32, 9.4); scene.add(pool);
+    anim.push(t => { poolTex.offset.set(t * 0.02, t * 0.012); });
+    lounger(18.6, 12.3); lounger(17.2, 12.5); plant(11.6, 6.9, 1.2); plant(19.2, 7.3, 1.3);
+    box(0.08, 0.1, 9, 0x8a6a40, 11, 0.2, 10.2); for (let i = 0; i < 12; i++) { const bx = 11.2 + i * 0.75; sph(0.07, 0xffd98a, bx, 1.5 + Math.sin(i) * 0.05, 13.8, 1, { emissive: 0xffc860, emissiveIntensity: 1.5 }); }
+    [11.2, 15.5, 19.8].forEach(x => box(0.1, 1.6, 0.1, 0xc9a24a, x, 0.8, 13.8, { metalness: 0.6 }));
+
+    // Studio: ring light + kamera
+    cyl(0.04, 0.04, 1.6, 0x222, -2.6, 0.8, 4.4); cyl(0.04, 0.04, 1.2, 0x222, -3.2, 0.6, 4.4);
+    { const tg = new THREE.TorusGeometry(0.42, 0.06, 10, 28); disposables.push(tg); const ring = new THREE.Mesh(tg, mat(0xffffff, { emissive: 0xffffff, emissiveIntensity: 1.2 })); ring.position.set(-2.6, 1.8, 4.4); scene.add(ring); }
+    box(0.35, 0.25, 0.3, 0x111418, -3.2, 1.3, 4.4);
+
+    // Rak & tanaman ruangan
+    box(3, 2, 0.4, 0x5a3c26, -10, 1, -9.8); [0.5, 1.1, 1.7].forEach((y, r) => [-1.1, -0.35, 0.4, 1.1].forEach((x, c) => box(0.5, 0.35, 0.25, [0x2a4a6a, 0x8a3b2a, 0xcfc5ae, 0x4a6a3a][(r + c) % 4], -10 + x, y, -9.7)));
+    box(3.2, 1.8, 0.1, 0xf5f2ea, 10, 1.5, -10.1); box(3.3, 1.9, 0.08, 0x8a8a8a, 10, 1.5, -10.15);
+    [[-19, -13], [19, -13], [-4.8, -11.6], [4.8, -11.6], [-17.8, 5], [-5.4, 5.2], [5.2, 5.4], [-19, 12], [13, -3.3], [-13.5, -3.3]].forEach(([x, z]) => plant(x, z, 1 + ((x + z) % 3) * 0.08));
+
+    // Meja kerja
     const seat: Record<string, THREE.Vector3> = {};
     AGENTS.forEach(a => {
       const [x, z] = DESKS[a.id];
-      box(2.4, 0.12, 1.2, 0xb08a62, x, 0.95, z);
-      box(0.14, 0.95, 0.9, 0x6b5238, x - 1, 0.47, z); box(0.14, 0.95, 0.9, 0x6b5238, x + 1, 0.47, z);
-      box(1, 0.7, 0.06, 0x111418, x, 1.4, z - 0.3);
-      box(0.9, 0.6, 0.02, new THREE.Color(a.color), x, 1.4, z - 0.26, { emissive: new THREE.Color(a.color), emissiveIntensity: 0.55 }).castShadow = false;
-      box(0.1, 0.3, 0.1, 0x111418, x, 1.12, z - 0.3);
-      box(0.8, 0.12, 0.8, 0x2a3640, x, 0.55, z + 1.25);
+      box(2.5, 0.1, 1.15, 0x4a3426, x, 0.95, z);
+      box(0.1, 0.95, 1.0, 0x23272d, x - 1.15, 0.47, z); box(0.1, 0.95, 1.0, 0x23272d, x + 1.15, 0.47, z);
+      [-0.6, 0.6].forEach(dx => {
+        const mn = box(0.95, 0.56, 0.05, 0x111418, x + dx, 1.5, z - 0.3); mn.rotation.y = -dx * 0.35;
+        const sc = box(0.85, 0.46, 0.02, new THREE.Color(a.color), x + dx, 1.5, z - 0.26, { emissive: new THREE.Color(a.color), emissiveIntensity: 0.6 }); sc.rotation.y = -dx * 0.35; sc.castShadow = false;
+        box(0.08, 0.28, 0.08, 0x111418, x + dx, 1.17, z - 0.32);
+      });
+      box(0.8, 0.03, 0.28, 0x22262b, x, 1.02, z + 0.2);
+      box(0.7, 0.1, 0.7, 0x1a1d22, x, 0.55, z + 1.25); box(0.7, 0.85, 0.1, 0x1a1d22, x, 1.0, z + 1.62); cyl(0.04, 0.04, 0.5, 0x555a62, x, 0.27, z + 1.25);
       seat[a.id] = new THREE.Vector3(x, 0, z + 1.25);
     });
 
     // Karakter
     const DOOR = new THREE.Vector3(0, 0, 13);
-    const LOUNGE = AGENTS.map((_, i) => new THREE.Vector3(-3.6 + (i % 5) * 1.8, 0, -5.4 + Math.floor(i / 5) * 1.6));
+    const LOUNGE_PTS: [number, number][] = [[-2, -4.9], [-0.9, -4.9], [0.2, -4.9], [1.3, -4.9], [2.4, -4.9], [-3.1, -2.4], [3.3, -2.9], [17.9, 11.3], [16.5, 11.5]];
+    const LOUNGE = AGENTS.map((_, i) => new THREE.Vector3(LOUNGE_PTS[i % LOUNGE_PTS.length][0], 0, LOUNGE_PTS[i % LOUNGE_PTS.length][1]));
     type Actor = { g: THREE.Group; body: THREE.Mesh; head: THREE.Mesh; redraw: (...a: unknown[]) => void; bang: THREE.Sprite; status: string; wait: boolean; target: THREE.Vector3; placed: boolean; absent: boolean; idx: number; arms: THREE.Group[]; legs: THREE.Group[] };
     const actors: Record<string, Actor> = {};
     const eyeM = new THREE.MeshBasicMaterial({ color: 0x111111 }); disposables.push(eyeM);
@@ -169,7 +256,7 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady }: 
         const t = Math.min(Math.max((now - 510) / (1080 - 510), 0), 1), day = Math.sin(Math.PI * t);
         sun.intensity = 0.5 + 1.2 * day; hemi.intensity = 0.55 + 0.6 * day;
         sun.color.copy(lerpColor(0xffc58a, 0xffffff, Math.min(1, day * 1.6)));
-        const sky = lerpColor(0x15202b, 0x2b4258, day).lerp(new THREE.Color(0x3a2230), Math.max(0, t - 0.8) * 4);
+        const sky = lerpColor(0x070c20, 0x1f3f7a, day).lerp(new THREE.Color(0x3a2250), Math.max(0, t - 0.8) * 4);
         (scene.background as THREE.Color).copy(sky); (scene.fog as THREE.Fog).color.copy(sky);
         windows.forEach(w => { (w.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.35 + 0.9 * (1 - day); });
       },
@@ -196,7 +283,7 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady }: 
     // Loop
     let raf = 0, last = performance.now(), elapsed = 0;
     const frame = () => {
-      const t0 = performance.now(), dt = Math.min((t0 - last) / 1000, 0.1); last = t0; elapsed += dt;
+      const t0 = performance.now(), dt = Math.min((t0 - last) / 1000, 0.1); last = t0; elapsed += dt; anim.forEach(f => f(elapsed));
       Object.entries(actors).forEach(([id, A]) => {
         const d = A.target.clone().sub(A.g.position); d.y = 0;
         const dist = d.length();
