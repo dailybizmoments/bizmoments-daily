@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kantor AI Studio Klip</title>
+<meta name="claude:search" content="Dashboard kantor simulasi berisi sembilan karyawan AI untuk mengerjakan campaign clipping video: simulasi jam kerja, antrean persetujuan, alur kerja, daftar akun, dan kartu agen dengan prompt. Tampilan gelap bergaya dashboard operasional.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <h1>Kantor AI Studio Klip</h1>
+  <p class="sub">Sembilan karyawan AI yang mengerjakan campaign clipping dari Whop: campaign → editing brief → hook → edit → QA → tayang dan submit. Tidak ada yang tayang tanpa persetujuanmu.</p>
+
+  <div class="bar">
+    <span id="clock" class="clock">08.30</span><span id="phase" class="muted">Istirahat</span>
+    <button id="play" class="btn" aria-label="Putar">▶</button>
+    <button id="speed" class="btn">1×</button>
+    <input id="timeSlider" type="range" min="510" max="1080" step="5" value="510" aria-label="Waktu simulasi">
+    <button id="resetSim" class="btn" title="Reset simulasi &amp; keputusan">Reset</button>
+  </div>
+
+  <section class="card office" id="office"><div class="note">Simulasi data contoh · klik agen untuk melihat prompt-nya</div></section>
+
+  <section class="card"><h2>Menunggu keputusan <span id="pendingCount" class="count">0</span></h2><div id="pending"><p class="muted">Tidak ada.</p></div></section>
+  <section class="card"><h2>Mendesak <span id="urgentCount" class="count">0</span></h2><div id="urgent"><p class="muted">Aman, tidak ada yang mendesak.</p></div></section>
+  <section class="card"><h2>Ringkasan hari ini</h2><ul id="log" class="log"></ul></section>
+
+  <h2 class="big">Alur kerja dengan dua titik cek</h2>
+  <p class="muted">Satu agen, satu tugas. Hasil tiap agen menjadi bahan agen berikutnya. Kamu memutuskan di dua titik: sebelum produksi dan sebelum tayang.</p>
+  <div id="flow" class="flow"></div>
+
+  <h2 class="big">Ruang perintah (mode API, opsional)</h2>
+  <p class="muted">Agen bekerja sungguhan lewat Claude API. Pilih agen, tempel bahannya (brief campaign, transkrip, atau hasil agen sebelumnya), lalu jalankan. Berjalan setelah server Worker tersambung (lihat README).</p>
+  <div class="grid2">
+    <section class="card">
+      <h2>1. Sambungkan server</h2>
+      <label>Alamat server Worker<input id="server" placeholder="https://studio-klip.namamu.workers.dev"></label>
+      <label>Kunci Owner<input id="ownerKey" type="password" placeholder="Kata sandi yang kamu buat di Cloudflare"></label>
+      <button id="connect" class="btn">Simpan &amp; tes koneksi</button> <span id="connStatus" class="muted">Belum tersambung</span>
+      <h2>2. Pilih agen</h2><select id="agentSel"></select>
+      <h2>3. Bahan untuk agen</h2><textarea id="input" rows="9"></textarea>
+      <button id="run" class="btn primary">Jalankan agen</button>
+    </section>
+    <section class="card">
+      <h2>Hasil kerja agen</h2>
+      <pre id="output">Hasil akan muncul di sini.</pre>
+      <button id="copy" class="btn">Salin hasil</button>
+      <button id="forward" class="btn">Teruskan ke agen berikutnya →</button>
+      <h2>Riwayat <small class="muted">disimpan di perangkat ini</small></h2>
+      <div id="history"><p class="muted">Belum ada pekerjaan.</p></div>
+    </section>
+  </div>
+
+  <h2 class="big">Daftar akun</h2>
+  <p class="muted">Akun dibuat dan dipegang Owner, satu niche per akun, target penonton luar negeri. Agen mengatur jadwal dan memantau kesehatannya; posting lewat API resmi atau aplikasi penjadwal. Mulai dengan 2–3 akun.</p>
+  <div class="tablewrap"><table id="accounts"></table></div>
+  <button id="addAcc" class="btn">+ Tambah akun</button>
+
+  <h2 class="big">Daftar karyawan aktif</h2>
+  <div id="agents" class="grid2"></div>
+
+  <h2 class="big">Jabatan lain: dipanggil saat dibutuhkan</h2>
+  <div class="tablewrap"><table id="backup"></table></div>
+  <p class="muted foot">Aktivitas di bagian simulasi adalah data contoh. Ruang perintah memakai Claude API sungguhan.</p>
+</main>
+
+<dialog id="dlg"><div id="dlgBody"></div><form method="dialog"><button class="btn">Tutup</button></form></dialog>
+<script src="agents.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

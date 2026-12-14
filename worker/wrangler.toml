@@ -1,0 +1,10 @@
+name = "studio-klip"
+main = "index.js"
+compatibility_date = "2025-01-01"
+
+# Secrets (jangan ditulis di sini):
+#   wrangler secret put ANTHROPIC_API_KEY
+#   wrangler secret put OWNER_KEY
+# [vars]
+# ALLOWED_ORIGIN = "https://USERNAME.github.io"
+# MODEL = "claude-sonnet-5-5"
