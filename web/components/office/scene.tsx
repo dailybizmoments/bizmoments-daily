@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { AGENTS } from "@/lib/agents";
 
@@ -44,6 +45,60 @@ function mergeStatic(scene: THREE.Scene, keep: Set<THREE.Object3D>, disposables:
   });
 }
 
+function canvasTex(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void, rx = 1, ry = 1) {
+  const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d")!);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = 4; return t;
+}
+const marbleTex = () => canvasTex(512, 512, g => {
+  g.fillStyle = "#e8e2d4"; g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 4000; i++) { g.fillStyle = `rgba(${150 + Math.random() * 60},${140 + Math.random() * 60},${120 + Math.random() * 50},0.06)`; g.fillRect(Math.random() * 512, Math.random() * 512, 3, 3); }
+  g.strokeStyle = "rgba(150,140,125,0.22)"; g.lineWidth = 1.2;
+  for (let k = 0; k < 9; k++) { g.beginPath(); let x = Math.random() * 512, y = 0; g.moveTo(x, y); while (y < 512) { x += (Math.random() - 0.5) * 40; y += 30 + Math.random() * 30; g.lineTo(x, y); } g.stroke(); }
+  g.strokeStyle = "rgba(190,180,160,0.5)"; g.lineWidth = 2; g.strokeRect(0, 0, 512, 512);
+}, 9, 7);
+const grassTex = () => canvasTex(256, 256, g => {
+  g.fillStyle = "#4f9a3a"; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 9000; i++) { const l = 28 + Math.random() * 22; g.fillStyle = `hsla(${88 + Math.random() * 30},${45 + Math.random() * 25}%,${l}%,0.55)`; g.fillRect(Math.random() * 256, Math.random() * 256, 1.5, 3 + Math.random() * 3); }
+}, 24, 20);
+
+function faceTex(f: boolean, hairC: number, irisC: number, beard: boolean) {
+  const W = 512, hex = (c: number) => "#" + c.toString(16).padStart(6, "0");
+  return canvasTex(W, W, g => {
+    const ex = [0.236 * W, 0.764 * W], ey = 0.42 * W;
+    // pipi merona & bayangan halus
+    if (f) { [0.15, 0.85].forEach(u => { const gr = g.createRadialGradient(u * W, 0.62 * W, 4, u * W, 0.62 * W, 70); gr.addColorStop(0, "rgba(235,120,120,0.30)"); gr.addColorStop(1, "rgba(235,120,120,0)"); g.fillStyle = gr; g.fillRect(0, 0, W, W); }); }
+    ex.forEach((x, i) => {
+      const dir = i === 0 ? -1 : 1;
+      const sh = g.createRadialGradient(x, ey + 14, 6, x, ey + 14, 70); sh.addColorStop(0, "rgba(110,60,40,0.16)"); sh.addColorStop(1, "rgba(110,60,40,0)"); g.fillStyle = sh; g.fillRect(0, 0, W, W);
+      g.save(); g.beginPath(); g.ellipse(x, ey, 44, 21, 0, 0, Math.PI * 2); g.clip();
+      g.fillStyle = "#f4efe9"; g.fillRect(x - 50, ey - 30, 100, 60);
+      const ig = g.createRadialGradient(x, ey, 2, x, ey, 21); ig.addColorStop(0, "#050302"); ig.addColorStop(0.35, hex(irisC)); ig.addColorStop(1, "#150d08"); g.fillStyle = ig; g.beginPath(); g.arc(x, ey, 21, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "#050302"; g.beginPath(); g.arc(x, ey, 9, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "rgba(255,255,255,0.9)"; g.beginPath(); g.arc(x - 7, ey - 7, 4, 0, Math.PI * 2); g.fill(); g.beginPath(); g.arc(x + 6, ey + 6, 2, 0, Math.PI * 2); g.fill();
+      const lid = g.createLinearGradient(0, ey - 22, 0, ey - 4); lid.addColorStop(0, "rgba(60,30,20,0.55)"); lid.addColorStop(1, "rgba(60,30,20,0)"); g.fillStyle = lid; g.fillRect(x - 50, ey - 24, 100, 20);
+      g.restore();
+      g.strokeStyle = "rgba(25,15,10,0.95)"; g.lineWidth = f ? 5 : 3.5; g.beginPath(); g.ellipse(x, ey + 2, 44, 21, 0, Math.PI * 1.06, Math.PI * 1.94); g.stroke();
+      g.lineWidth = 1.5; g.strokeStyle = "rgba(25,15,10,0.45)"; g.beginPath(); g.ellipse(x, ey - 6, 42, 24, 0, Math.PI * 1.1, Math.PI * 1.9); g.stroke();
+      g.strokeStyle = "rgba(120,70,55,0.5)"; g.lineWidth = 1.5; g.beginPath(); g.ellipse(x, ey, 44, 21, 0, Math.PI * 0.12, Math.PI * 0.88); g.stroke();
+      if (f) { g.strokeStyle = "rgba(20,12,8,0.9)"; g.lineWidth = 2; for (let k = 0; k < 7; k++) { const a = Math.PI * (1.12 + k * 0.1), px = x + Math.cos(a) * 44, py = ey + 2 + Math.sin(a) * 21; g.beginPath(); g.moveTo(px, py); g.lineTo(px + dir * 5 + Math.cos(a) * 9, py + Math.sin(a) * 12); g.stroke(); } }
+      // alis
+      g.strokeStyle = hex(hairC); g.lineCap = "round"; g.lineWidth = f ? 8 : 13;
+      const bx0 = x - 50, bx1 = x + 50, by = 0.25 * W; g.beginPath(); g.moveTo(bx0, by + (i === 0 ? 8 : -2)); g.quadraticCurveTo(x, by - 16, bx1, by + (i === 0 ? -2 : 8)); g.stroke();
+    });
+    // hidung
+    const nx = W / 2, ny = 0.6 * W;
+    g.fillStyle = "rgba(110,60,40,0.28)"; [-1, 1].forEach(d => { g.beginPath(); g.ellipse(nx + d * 20, ny + 10, 9, 6, 0, 0, Math.PI * 2); g.fill(); });
+    const nb = g.createLinearGradient(nx - 22, 0, nx + 22, 0); nb.addColorStop(0, "rgba(120,70,50,0.18)"); nb.addColorStop(0.5, "rgba(255,230,210,0.12)"); nb.addColorStop(1, "rgba(120,70,50,0.18)"); g.fillStyle = nb; g.fillRect(nx - 22, ey, 44, ny - ey);
+    // bibir
+    const mx = W / 2, my = 0.83 * W, lip = f ? "#c4506a" : "#a8605a";
+    g.fillStyle = lip; g.beginPath(); g.moveTo(mx - 70, my); g.quadraticCurveTo(mx - 30, my - 20, mx, my - 12); g.quadraticCurveTo(mx + 30, my - 20, mx + 70, my); g.quadraticCurveTo(mx, my + 5, mx - 70, my); g.fill();
+    g.fillStyle = f ? "#d8657f" : "#b97268"; g.beginPath(); g.moveTo(mx - 70, my); g.quadraticCurveTo(mx, my + 34, mx + 70, my); g.quadraticCurveTo(mx, my + 5, mx - 70, my); g.fill();
+    g.strokeStyle = "rgba(70,25,25,0.8)"; g.lineWidth = 2.5; g.beginPath(); g.moveTo(mx - 72, my); g.quadraticCurveTo(mx, my + 7, mx + 72, my); g.stroke();
+    g.fillStyle = "rgba(255,255,255,0.28)"; g.beginPath(); g.ellipse(mx, my + 14, 22, 4, 0, 0, Math.PI * 2); g.fill();
+    if (beard) { g.fillStyle = "rgba(40,30,25,0.18)"; g.fillRect(0, 0.74 * W, W, 0.26 * W); }
+  });
+}
+
 const lerpColor = (a: number, b: number, t: number) => new THREE.Color(a).lerp(new THREE.Color(b), t);
 
 function textSprite(draw: (g: CanvasRenderingContext2D, w: number, h: number, ...a: unknown[]) => void, w: number, h: number, scale: number) {
@@ -69,7 +124,8 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady }: 
     onReady?.(true);
     renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
     el.appendChild(renderer.domElement);
     renderer.domElement.style.cssText = "display:block;width:100%;height:100%;touch-action:none";
 
@@ -83,6 +139,7 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady }: 
     controls.target.set(1, 0, 2);
     controls.enableDamping = true; controls.maxPolarAngle = Math.PI / 2.15; controls.minDistance = 5; controls.maxDistance = 80;
 
+    { const pm = new THREE.PMREMGenerator(renderer); const envTex = pm.fromScene(new RoomEnvironment(), 0.04).texture; scene.environment = envTex; scene.environmentIntensity = 0.5; pm.dispose(); }
     const hemi = new THREE.HemisphereLight(0xfff1d6, 0x6b5a48, 1.15); scene.add(hemi);
     const sun = new THREE.DirectionalLight(0xffffff, 1.6);
     sun.position.set(-10, 22, 12); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
@@ -130,7 +187,7 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady }: 
     box(41, 1, 29.4, 0x3b2d22, 0, -0.55, 0.7); box(41.4, 0.1, 29.8, 0xc9a24a, 0, -0.11, 0.7, { metalness: 0.6, roughness: 0.4 }).castShadow = false;
     // Lahan hijau di sekeliling gedung
     box(66, 1.3, 54, 0x6b4a32, 0, -1.15, 1.5).castShadow = false;
-    box(66, 0.16, 54, 0x4f9a3a, 0, -0.58, 1.5).castShadow = false;
+    { const gt = grassTex(); disposables.push(gt); box(66, 0.16, 54, 0xffffff, 0, -0.58, 1.5, { map: gt, roughness: 0.95 }).castShadow = false; }
     box(66.3, 0.1, 54.3, 0x3f7d2e, 0, -0.66, 1.5).castShadow = false;
     // jalan setapak batu dari pintu masuk
     for (let i = 0; i < 6; i++) box(2.6, 0.08, 1.5, i % 2 ? 0xcfc8b6 : 0xbdb6a4, 0, -0.46, 14.6 + i * 1.8).castShadow = false;
@@ -165,7 +222,7 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady }: 
     instance(new THREE.SphereGeometry(1, 6, 4), blooms, false);
     [4, 7, 10, 13].forEach(i => { const z = 14.6 + i * 0.9; cyl(0.05, 0.05, 1.2, 0x333840, -2, 0.1, z); sph(0.14, 0xffe0a0, -2, 0.75, z, 1, { emissive: 0xffc860, emissiveIntensity: 1.4 }); cyl(0.05, 0.05, 1.2, 0x333840, 2, 0.1, z); sph(0.14, 0xffe0a0, 2, 0.75, z, 1, { emissive: 0xffc860, emissiveIntensity: 1.4 }); });
     const fg = new THREE.PlaneGeometry(40, 28); disposables.push(fg);
-    const floor = new THREE.Mesh(fg, mat(0xe6dfd0, { roughness: 0.4 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+    const marble = marbleTex(); disposables.push(marble); const floor = new THREE.Mesh(fg, mat(0xffffff, { map: marble, roughness: 0.32, metalness: 0.08 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
     [-14, 0, 14].forEach(x => flat(0.12, 28, 0xc9a24a, x, 0.01, 0)); // garis emas lantai
     box(40, 3.4, 0.3, 0xd9c9ad, 0, 1.7, -14); box(0.3, 3.4, 28, 0xd9c9ad, -20, 1.7, 0);
     box(40, 0.25, 0.4, 0x6b4a32, 0, 0.12, -13.9); box(0.4, 0.25, 28, 0x6b4a32, -19.9, 0.12, 0);
@@ -413,12 +470,9 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady }: 
       const hp: Parts = [];
       part(hp, SPH(0.25), L.skin, 0, 0, 0, 0.88, 1.08, 0.96);
       [-1, 1].forEach(sd => {
-        part(hp, SPH(0.04), 0xffffff, sd * 0.085, 0.03, 0.215, 1.1, 0.75, 0.5); part(hp, SPH(0.022), 0x1a1210, sd * 0.085, 0.03, 0.232, 1, 1, 0.6);
-        part(hp, BOX(0.08, 0.014, 0.02), L.f ? shade(L.hairC, 0.2) : L.hairC, sd * 0.085, 0.095, 0.225, 1, 1, 1, 0, 0, sd * -0.12);
         part(hp, SPH(0.04), L.skin, sd * 0.225, 0, 0, 0.5, 1, 1);
       });
       part(hp, SPH(0.036), shade(L.skin, 0.12), 0, -0.04, 0.245, 1, 1.15, 1);
-      part(hp, BOX(0.09, 0.014, 0.02), L.f ? 0xc0506a : 0x8a4a4a, 0, -0.125, 0.225);
       if (L.glasses) {
         [-1, 1].forEach(sd => part(hp, new THREE.TorusGeometry(0.058, 0.007, 6, 18), 0x15151a, sd * 0.085, 0.035, 0.245));
         part(hp, BOX(0.05, 0.01, 0.01), 0x15151a, 0, 0.045, 0.248);
@@ -426,8 +480,8 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady }: 
       if (L.beard) { part(hp, SPH(0.1), L.hairC, 0, -0.17, 0.1, 1, 0.8, 0.9); part(hp, BOX(0.1, 0.02, 0.025), L.hairC, 0, -0.095, 0.232); }
       const hc = L.hairC, capGeo = () => new THREE.SphereGeometry(0.268, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.56);
       switch (L.hair) {
-        case "short": case "gray": part(hp, capGeo(), hc, 0, 0.03, -0.015, 0.92, 1.1, 1.0, -0.2); break;
-        case "long": part(hp, capGeo(), hc, 0, 0.03, -0.015, 0.92, 1.1, 1.0, -0.2); part(hp, BOX(0.46, 0.62, 0.13), hc, 0, -0.22, -0.17); part(hp, BOX(0.05, 0.4, 0.2), hc, -0.225, -0.1, -0.05); part(hp, BOX(0.05, 0.4, 0.2), hc, 0.225, -0.1, -0.05); break;
+        case "short": case "gray": part(hp, capGeo(), hc, 0, 0.03, -0.015, 0.92, 1.1, 1.0, -0.2); part(hp, BOX(0.36, 0.06, 0.08), hc, 0.03, 0.2, 0.17, 1, 1, 1, 0.5, 0, -0.08); break;
+        case "long": part(hp, capGeo(), hc, 0, 0.03, -0.015, 0.92, 1.1, 1.0, -0.2); part(hp, BOX(0.2, 0.07, 0.08), hc, -0.1, 0.2, 0.17, 1, 1, 1, 0.5, 0, 0.35); part(hp, BOX(0.46, 0.62, 0.13), hc, 0, -0.22, -0.17); part(hp, BOX(0.05, 0.4, 0.2), hc, -0.225, -0.1, -0.05); part(hp, BOX(0.05, 0.4, 0.2), hc, 0.225, -0.1, -0.05); break;
         case "bob": part(hp, capGeo(), hc, 0, 0.03, -0.015, 0.92, 1.1, 1.0, -0.2); part(hp, BOX(0.46, 0.32, 0.14), hc, 0, -0.1, -0.17); part(hp, BOX(0.05, 0.28, 0.2), hc, -0.225, -0.06, -0.03); part(hp, BOX(0.05, 0.28, 0.2), hc, 0.225, -0.06, -0.03); break;
         case "bun": part(hp, capGeo(), hc, 0, 0.03, -0.015, 0.92, 1.1, 1.0, -0.2); part(hp, SPH(0.11), hc, 0, 0.27, -0.12); break;
         case "curly": [[0, 0.25, 0], [-0.15, 0.2, 0], [0.15, 0.2, 0], [0, 0.2, -0.15], [-0.14, 0.12, -0.13], [0.14, 0.12, -0.13], [0, 0.22, 0.1]].forEach(([x, y, z]) => part(hp, SPH(0.13), hc, x, y, z)); break;
@@ -435,18 +489,31 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady }: 
         default: break;
       }
       const head = finish(hp); head.position.y = 1.55;
+      { const ft = faceTex(L.f, L.hairC, [0x4a2c1a, 0x3a2212, 0x5a3a20][i % 3], Boolean(L.beard)); disposables.push(ft);
+        const fgm = new THREE.SphereGeometry(0.2535, 32, 24, Math.PI / 2 - 0.75, 1.5, Math.PI / 2 - 0.7, 1.4); fgm.scale(0.88, 1.08, 0.96); disposables.push(fgm);
+        const fm = new THREE.MeshStandardMaterial({ map: ft, transparent: true, roughness: 0.55, depthWrite: false }); disposables.push(fm);
+        const face = new THREE.Mesh(fgm, fm); face.renderOrder = 2; head.add(face); }
       // Badan: leher, kemeja/jas, dasi, rok (titik asal = pusat badan)
       const bp: Parts = [];
       part(bp, CAP(0.26, 0.45), top, 0, 0, 0, L.f ? 1.0 : 1.18, 1, 0.78);
       part(bp, new THREE.CylinderGeometry(0.075, 0.09, 0.2, 10), L.skin, 0, 0.55, 0.01);
-      part(bp, BOX(0.22, 0.05, 0.2), 0xf4f1ea, 0, 0.5, 0.06, 1, 1, 1, 0.3);
+      part(bp, BOX(0.11, 0.05, 0.2), 0xf4f1ea, -0.07, 0.5, 0.07, 1, 1, 1, 0.3, 0, 0.4); part(bp, BOX(0.11, 0.05, 0.2), 0xf4f1ea, 0.07, 0.5, 0.07, 1, 1, 1, 0.3, 0, -0.4);
+      if (!L.suit) [0.3, 0.14, -0.02].forEach(y => part(bp, SPH(0.014), 0xf5f1e8, 0, y, 0.2, 1, 1, 0.5));
+      part(bp, BOX(0.56, 0.04, 0.3), 0x1a1a1f, 0, -0.34, 0, L.f ? 0.92 : 1.1, 1, 0.92); part(bp, BOX(0.07, 0.05, 0.02), 0xc9a24a, 0, -0.34, 0.145, 1, 1, 1);
       if (L.suit) { part(bp, BOX(0.14, 0.42, 0.03), 0xffffff, 0, 0.28, 0.2); part(bp, BOX(0.06, 0.4, 0.035), parseInt(a.color.replace("#", ""), 16), 0, 0.22, 0.22); }
       else part(bp, BOX(0.5, 0.05, 0.03), shade(top, 0.25, 0xffffff), 0, 0.12, 0.2);
       part(bp, BOX(0.5, 0.12, 0.3), L.bottom, 0, -0.43, 0, L.f ? 0.9 : 1.1, 1, 0.9);
       if (L.skirt) part(bp, new THREE.CylinderGeometry(0.28, 0.4, 0.55, 18), L.bottom, 0, -0.62, 0);
       const body = finish(bp); body.position.y = 0.72;
       // Tangan & kaki
-      const mkArm = (x: number) => { const pv = new THREE.Group(); pv.position.set(x, 0.3, 0); const ap: Parts = []; part(ap, CAP(0.08, 0.4), L.suit ? top : top, 0, -0.26, 0); part(ap, SPH(0.075), L.skin, 0, -0.57, 0.01); const m = finish(ap); pv.add(m); body.add(pv); return pv; };
+      const mkArm = (x: number) => {
+        const pv = new THREE.Group(); pv.position.set(x, 0.3, 0);
+        const ap: Parts = []; part(ap, SPH(0.1), top, 0, 0, 0); part(ap, CAP(0.072, 0.17), top, 0, -0.18, 0); pv.add(finish(ap));
+        const ev = new THREE.Group(); ev.position.set(0, -0.34, 0); ev.rotation.x = -0.2; pv.add(ev); pv.userData.elbow = ev;
+        const fp: Parts = []; part(fp, SPH(0.066), top, 0, 0, 0); part(fp, CAP(0.062, 0.18), top, 0, -0.17, 0); part(fp, BOX(0.075, 0.07, 0.035), L.skin, 0, -0.37, 0);
+        [-0.027, -0.009, 0.009, 0.027].forEach(fx => part(fp, CAP(0.011, 0.05), L.skin, fx, -0.43, 0)); part(fp, CAP(0.012, 0.04), L.skin, x < 0 ? 0.045 : -0.045, -0.38, 0.01, 1, 1, 1, 0, 0, x < 0 ? -0.6 : 0.6);
+        ev.add(finish(fp)); body.add(pv); return pv;
+      };
       const mkLeg = (x: number) => { const pv = new THREE.Group(); pv.position.set(x, 0.42, 0); const lp: Parts = []; part(lp, CAP(0.095, 0.3), L.skirt ? L.skin : L.bottom, 0, -0.2, 0); part(lp, BOX(0.15, 0.08, 0.27), L.skirt || L.f ? 0x2a2018 : 0x1a1a1f, 0, -0.43, 0.05); const m = finish(lp); pv.add(m); g.add(pv); return pv; };
       const arms = [mkArm(-0.42), mkArm(0.42)], legs = [mkLeg(-0.14), mkLeg(0.14)];
       const ringG = new THREE.RingGeometry(0.5, 0.62, 40); disposables.push(ringG);
@@ -560,14 +627,14 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady }: 
           d.normalize(); A.g.position.addScaledVector(d, Math.min(dist, 3.4 * dt));
           A.g.rotation.y = Math.atan2(d.x, d.z);
           A.body.position.y = 0.72 + Math.abs(Math.sin(elapsed * 11)) * 0.1;
-          const sw = Math.sin(elapsed * 11) * 0.7; A.legs[0].rotation.x = sw; A.legs[1].rotation.x = -sw; A.arms[0].rotation.x = -sw; A.arms[1].rotation.x = sw;
+          const sw = Math.sin(elapsed * 11) * 0.7; A.legs[0].rotation.x = sw; A.legs[1].rotation.x = -sw; A.arms[0].rotation.x = -sw * 0.8; A.arms[1].rotation.x = sw * 0.8; A.arms.forEach(m => { (m.userData.elbow as THREE.Group).rotation.x = -0.35; });
         } else if (A.path.length) {
           A.path.shift();
         } else {
           A.body.position.y = 0.72 + Math.sin(elapsed * 2 + A.idx) * 0.015;
           A.legs.forEach(l => { l.rotation.x = 0; });
           const work = !A.absent && A.status !== "Istirahat";
-          A.arms[0].rotation.x = work ? -1.0 + Math.sin(elapsed * 14 + A.idx) * 0.12 : 0; A.arms[1].rotation.x = work ? -1.0 + Math.cos(elapsed * 13 + A.idx) * 0.12 : 0;
+          A.arms[0].rotation.x = work ? -0.65 + Math.sin(elapsed * 14 + A.idx) * 0.08 : 0; A.arms[1].rotation.x = work ? -0.65 + Math.cos(elapsed * 13 + A.idx) * 0.08 : 0; A.arms.forEach(m => { (m.userData.elbow as THREE.Group).rotation.x = work ? -1.05 : -0.2; });
           A.g.rotation.y = !A.absent && A.status !== "Istirahat" ? Math.PI : 0;
           if (A.absent) A.g.visible = false;
         }
