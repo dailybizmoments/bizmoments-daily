@@ -381,24 +381,74 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady }: 
     const LOUNGE = AGENTS.map((_, i) => new THREE.Vector3(LOUNGE_PTS[i % LOUNGE_PTS.length][0], 0, LOUNGE_PTS[i % LOUNGE_PTS.length][1]));
     type Actor = { g: THREE.Group; body: THREE.Mesh; head: THREE.Mesh; redraw: (...a: unknown[]) => void; bang: THREE.Sprite; status: string; wait: boolean; target: THREE.Vector3; placed: boolean; absent: boolean; idx: number; arms: THREE.Group[]; legs: THREE.Group[]; path: THREE.Vector3[] };
     const actors: Record<string, Actor> = {};
-    const eyeM = new THREE.MeshBasicMaterial({ color: 0x111111 }); disposables.push(eyeM);
+    // Manusia 3D semi-realistis: tiap bagian digabung per mesh (vertex color) supaya ringan
+    type Look = { f: boolean; skin: number; hair: "short" | "long" | "bun" | "curly" | "bald" | "gray" | "hijab" | "bob"; hairC: number; glasses?: boolean; beard?: boolean; suit?: boolean; bottom: number; skirt?: boolean; top?: number };
+    const LOOKS: Record<string, Look> = {
+      arya: { f: false, skin: 0xd2a074, hair: "gray", hairC: 0xa6a6ad, glasses: true, suit: true, bottom: 0x1e222b },
+      nadia: { f: true, skin: 0xe0b088, hair: "long", hairC: 0x2a1a12, bottom: 0x3a4252 },
+      bayu: { f: false, skin: 0xc68c5f, hair: "short", hairC: 0x15151a, bottom: 0x2f3a4f },
+      sinta: { f: true, skin: 0xd8a47a, hair: "bun", hairC: 0x3a2012, bottom: 0x2f2a3a, skirt: true },
+      reza: { f: false, skin: 0xbf875a, hair: "curly", hairC: 0x1b1b1b, glasses: true, bottom: 0x3a3f4a },
+      wulan: { f: true, skin: 0xe0b088, hair: "hijab", hairC: 0xf0e4d0, bottom: 0x3a3548, skirt: true },
+      galih: { f: false, skin: 0xd2a074, hair: "bald", hairC: 0x222222, glasses: true, beard: true, bottom: 0x2d3a3a },
+      dinda: { f: true, skin: 0xd8a47a, hair: "long", hairC: 0x5a3a22, bottom: 0x4a3a4a, skirt: true },
+      putri: { f: true, skin: 0xe8b88f, hair: "bob", hairC: 0x2a1a30, bottom: 0x2f4a4a },
+    };
+    const bodyMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.05 }); disposables.push(bodyMat);
+    type Parts = THREE.BufferGeometry[];
+    const part = (list: Parts, geo: THREE.BufferGeometry, color: number, x: number, y: number, z: number, sx = 1, sy = 1, sz = 1, rx = 0, ry = 0, rz = 0) => {
+      geo.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(sx, sy, sz)));
+      const c = new THREE.Color(color), n = geo.attributes.position.count, arr = new Float32Array(n * 3);
+      for (let k = 0; k < n; k++) { arr[k * 3] = c.r; arr[k * 3 + 1] = c.g; arr[k * 3 + 2] = c.b; }
+      geo.setAttribute("color", new THREE.BufferAttribute(arr, 3)); list.push(geo);
+    };
+    const finish = (list: Parts) => { const g = mergeGeometries(list, false)!; list.forEach(x => x.dispose()); disposables.push(g); const m = new THREE.Mesh(g, bodyMat); m.castShadow = true; return m; };
+    const SPH = (r: number) => new THREE.SphereGeometry(r, 14, 10), BOX = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d), CAP = (r: number, l: number) => new THREE.CapsuleGeometry(r, l, 4, 10);
+    const shade = (c: number, t: number, to = 0x5a3a28) => new THREE.Color(c).lerp(new THREE.Color(to), t).getHex();
+
     AGENTS.forEach((a, i) => {
       const g = new THREE.Group(); g.userData.agentId = a.id;
-      const bg = new THREE.CapsuleGeometry(0.3, 0.55, 6, 14), hg = new THREE.SphereGeometry(0.25, 20, 16), eg = new THREE.SphereGeometry(0.035, 8, 8); disposables.push(bg, hg, eg);
-      const body = new THREE.Mesh(bg, mat(new THREE.Color(a.color))); body.position.y = 0.72; body.castShadow = true;
-      const head = new THREE.Mesh(hg, mat(0xf0c9a4)); head.position.y = 1.55; head.castShadow = true;
-      [-0.09, 0.09].forEach(dx => { const e = new THREE.Mesh(eg, eyeM); e.position.set(dx, 1.58, 0.22); g.add(e); });
-      // Rambut, tangan, kaki, cincin cahaya — supaya karakter lebih hidup
-      const hairCols = [0x1b1b22, 0x3b2416, 0x0f0f14, 0x6b3b1e, 0x2a1a3a, 0x151a2a, 0x4a2c12, 0x101018, 0x5a2a2a];
-      const hairG = new THREE.SphereGeometry(0.27, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.58); disposables.push(hairG);
-      const hair = new THREE.Mesh(hairG, mat(hairCols[i % hairCols.length])); hair.position.set(0, 0.03, -0.02); hair.rotation.x = -0.25; head.add(hair);
-      const limbG = new THREE.CapsuleGeometry(0.075, 0.42, 4, 8); disposables.push(limbG);
-      const mkLimb = (x: number, y: number, color: THREE.ColorRepresentation, parent: THREE.Object3D) => {
-        const pv = new THREE.Group(); pv.position.set(x, y, 0);
-        const m = new THREE.Mesh(limbG, mat(color)); m.position.y = -0.26; m.castShadow = true; pv.add(m); parent.add(pv); return pv;
-      };
-      const arms = [mkLimb(-0.38, 0.3, a.color, body), mkLimb(0.38, 0.3, a.color, body)];
-      const legs = [mkLimb(-0.14, 0.42, 0x23293a, g), mkLimb(0.14, 0.42, 0x23293a, g)];
+      const L = LOOKS[a.id] ?? LOOKS.bayu, top = L.suit ? 0x1e222b : parseInt(a.color.replace("#", ""), 16);
+      // Kepala: wajah, rambut, aksesori (titik asal = pusat kepala)
+      const hp: Parts = [];
+      part(hp, SPH(0.25), L.skin, 0, 0, 0, 0.88, 1.08, 0.96);
+      [-1, 1].forEach(sd => {
+        part(hp, SPH(0.04), 0xffffff, sd * 0.085, 0.03, 0.215, 1.1, 0.75, 0.5); part(hp, SPH(0.022), 0x1a1210, sd * 0.085, 0.03, 0.232, 1, 1, 0.6);
+        part(hp, BOX(0.08, 0.014, 0.02), L.f ? shade(L.hairC, 0.2) : L.hairC, sd * 0.085, 0.095, 0.225, 1, 1, 1, 0, 0, sd * -0.12);
+        part(hp, SPH(0.04), L.skin, sd * 0.225, 0, 0, 0.5, 1, 1);
+      });
+      part(hp, SPH(0.036), shade(L.skin, 0.12), 0, -0.04, 0.245, 1, 1.15, 1);
+      part(hp, BOX(0.09, 0.014, 0.02), L.f ? 0xc0506a : 0x8a4a4a, 0, -0.125, 0.225);
+      if (L.glasses) {
+        [-1, 1].forEach(sd => part(hp, new THREE.TorusGeometry(0.058, 0.007, 6, 18), 0x15151a, sd * 0.085, 0.035, 0.245));
+        part(hp, BOX(0.05, 0.01, 0.01), 0x15151a, 0, 0.045, 0.248);
+      }
+      if (L.beard) { part(hp, SPH(0.1), L.hairC, 0, -0.17, 0.1, 1, 0.8, 0.9); part(hp, BOX(0.1, 0.02, 0.025), L.hairC, 0, -0.095, 0.232); }
+      const hc = L.hairC, capGeo = () => new THREE.SphereGeometry(0.268, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.56);
+      switch (L.hair) {
+        case "short": case "gray": part(hp, capGeo(), hc, 0, 0.03, -0.015, 0.92, 1.1, 1.0, -0.2); break;
+        case "long": part(hp, capGeo(), hc, 0, 0.03, -0.015, 0.92, 1.1, 1.0, -0.2); part(hp, BOX(0.46, 0.62, 0.13), hc, 0, -0.22, -0.17); part(hp, BOX(0.05, 0.4, 0.2), hc, -0.225, -0.1, -0.05); part(hp, BOX(0.05, 0.4, 0.2), hc, 0.225, -0.1, -0.05); break;
+        case "bob": part(hp, capGeo(), hc, 0, 0.03, -0.015, 0.92, 1.1, 1.0, -0.2); part(hp, BOX(0.46, 0.32, 0.14), hc, 0, -0.1, -0.17); part(hp, BOX(0.05, 0.28, 0.2), hc, -0.225, -0.06, -0.03); part(hp, BOX(0.05, 0.28, 0.2), hc, 0.225, -0.06, -0.03); break;
+        case "bun": part(hp, capGeo(), hc, 0, 0.03, -0.015, 0.92, 1.1, 1.0, -0.2); part(hp, SPH(0.11), hc, 0, 0.27, -0.12); break;
+        case "curly": [[0, 0.25, 0], [-0.15, 0.2, 0], [0.15, 0.2, 0], [0, 0.2, -0.15], [-0.14, 0.12, -0.13], [0.14, 0.12, -0.13], [0, 0.22, 0.1]].forEach(([x, y, z]) => part(hp, SPH(0.13), hc, x, y, z)); break;
+        case "hijab": part(hp, SPH(0.3), hc, 0, 0.02, -0.065, 0.93, 1.05, 0.95); part(hp, BOX(0.6, 0.42, 0.3), hc, 0, -0.33, -0.08); part(hp, SPH(0.28), hc, 0, -0.3, -0.06, 1.05, 0.7, 0.9); break;
+        default: break;
+      }
+      const head = finish(hp); head.position.y = 1.55;
+      // Badan: leher, kemeja/jas, dasi, rok (titik asal = pusat badan)
+      const bp: Parts = [];
+      part(bp, CAP(0.26, 0.45), top, 0, 0, 0, L.f ? 1.0 : 1.18, 1, 0.78);
+      part(bp, new THREE.CylinderGeometry(0.075, 0.09, 0.2, 10), L.skin, 0, 0.55, 0.01);
+      part(bp, BOX(0.22, 0.05, 0.2), 0xf4f1ea, 0, 0.5, 0.06, 1, 1, 1, 0.3);
+      if (L.suit) { part(bp, BOX(0.14, 0.42, 0.03), 0xffffff, 0, 0.28, 0.2); part(bp, BOX(0.06, 0.4, 0.035), parseInt(a.color.replace("#", ""), 16), 0, 0.22, 0.22); }
+      else part(bp, BOX(0.5, 0.05, 0.03), shade(top, 0.25, 0xffffff), 0, 0.12, 0.2);
+      part(bp, BOX(0.5, 0.12, 0.3), L.bottom, 0, -0.43, 0, L.f ? 0.9 : 1.1, 1, 0.9);
+      if (L.skirt) part(bp, new THREE.CylinderGeometry(0.28, 0.4, 0.55, 18), L.bottom, 0, -0.62, 0);
+      const body = finish(bp); body.position.y = 0.72;
+      // Tangan & kaki
+      const mkArm = (x: number) => { const pv = new THREE.Group(); pv.position.set(x, 0.3, 0); const ap: Parts = []; part(ap, CAP(0.08, 0.4), L.suit ? top : top, 0, -0.26, 0); part(ap, SPH(0.075), L.skin, 0, -0.57, 0.01); const m = finish(ap); pv.add(m); body.add(pv); return pv; };
+      const mkLeg = (x: number) => { const pv = new THREE.Group(); pv.position.set(x, 0.42, 0); const lp: Parts = []; part(lp, CAP(0.095, 0.3), L.skirt ? L.skin : L.bottom, 0, -0.2, 0); part(lp, BOX(0.15, 0.08, 0.27), L.skirt || L.f ? 0x2a2018 : 0x1a1a1f, 0, -0.43, 0.05); const m = finish(lp); pv.add(m); g.add(pv); return pv; };
+      const arms = [mkArm(-0.42), mkArm(0.42)], legs = [mkLeg(-0.14), mkLeg(0.14)];
       const ringG = new THREE.RingGeometry(0.5, 0.62, 40); disposables.push(ringG);
       const ring = new THREE.Mesh(ringG, new THREE.MeshBasicMaterial({ color: a.color, transparent: true, opacity: 0.75, side: THREE.DoubleSide })); disposables.push(ring.material as THREE.Material);
       ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; g.add(ring);
