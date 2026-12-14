@@ -7,6 +7,20 @@ Dua titik cek Owner: **sebelum produksi** dan **sebelum tayang**. Agen tidak mem
 - `index.html`, `app.js`, `style.css`, `agents.js`, `sim.js` – dashboard statis (simulasi, ruang perintah, akun, karyawan). Tanpa build; bisa di GitHub Pages.
 - `worker/` – Cloudflare Worker yang menyimpan kunci Claude API dan meneruskan permintaan.
 
+## Website Studio Klip (`web/`)
+Aplikasi Next.js 16 + TypeScript + Tailwind v4 + komponen bergaya shadcn/ui (`web/components/ui`), AI lewat Vercel AI SDK (Claude).
+- Halaman: landing (`/`), login (`/login`), dashboard (`/dashboard`, `/dashboard/proyek`, `/dashboard/klip-baru`, `/dashboard/kredit`).
+- Data masih **contoh** (`web/lib/mock.ts`). Supabase (database + auth), pembayaran, unggah video, dan worker FFmpeg belum tersambung.
+- `POST /api/momen` memilih momen klip dari transkrip. Endpoint ditutup: butuh `ANTHROPIC_API_KEY` dan `APP_ACCESS_KEY` di environment server, dan header `x-access-key`. Tanpa itu, endpoint mengembalikan 503 dan UI menampilkan contoh hasil.
+- Jalankan:
+  ```bash
+  cd web
+  cp .env.example .env.local   # isi kunci
+  npm install
+  npm run dev
+  ```
+- Deploy ke Vercel: Root Directory = `web`, isi environment variable yang sama.
+
 ## Kantor 3D
 Buka `kantor3d.html` (lewat server statis, mis. GitHub Pages atau `python3 -m http.server`; modul ES tidak jalan dari `file://`).
 - Putar kamera dengan menyeret, zoom dengan scroll/cubit, klik agen untuk detail.
