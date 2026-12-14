@@ -124,7 +124,7 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady }: 
     onReady?.(true);
     renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
     el.appendChild(renderer.domElement);
     renderer.domElement.style.cssText = "display:block;width:100%;height:100%;touch-action:none";
@@ -142,7 +142,7 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady }: 
     { const pm = new THREE.PMREMGenerator(renderer); const envTex = pm.fromScene(new RoomEnvironment(), 0.04).texture; scene.environment = envTex; scene.environmentIntensity = 0.5; pm.dispose(); }
     const hemi = new THREE.HemisphereLight(0xfff1d6, 0x6b5a48, 1.15); scene.add(hemi);
     const sun = new THREE.DirectionalLight(0xffffff, 1.6);
-    sun.position.set(-10, 22, 12); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+    sun.position.set(-10, 22, 12); sun.castShadow = true; sun.shadow.mapSize.set(1536, 1536);
     Object.assign(sun.shadow.camera, { left: -22, right: 22, top: 16, bottom: -16, near: 1, far: 60 });
     scene.add(sun);
 
@@ -617,8 +617,17 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady }: 
 
     // Loop
     let raf = 0, last = performance.now(), elapsed = 0;
+    // Kualitas adaptif: bila perangkat lambat, turunkan resolusi lalu matikan bayangan
+    let quality = 0, frames = 0, acc = 0, cnt = 0;
+    const degrade = () => {
+      quality++;
+      if (quality === 1) { renderer.setPixelRatio(1); sun.shadow.map?.dispose(); sun.shadow.map = null; sun.shadow.mapSize.set(1024, 1024); }
+      else { renderer.setPixelRatio(0.8); sun.castShadow = false; }
+      resize();
+    };
     const frame = () => {
       const t0 = performance.now(), dt = Math.min((t0 - last) / 1000, 0.1); last = t0; elapsed += dt; anim.forEach(f => f(elapsed));
+      if (++frames > 90 && document.visibilityState === "visible") { acc += dt; cnt++; if (cnt >= 60) { if (acc / cnt > 0.03 && quality < 2) degrade(); acc = 0; cnt = 0; } }
       Object.entries(actors).forEach(([id, A]) => {
         const goal = A.path[0] ?? A.target;
         const d = goal.clone().sub(A.g.position); d.y = 0;
