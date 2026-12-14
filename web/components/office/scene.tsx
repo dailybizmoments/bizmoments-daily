@@ -187,7 +187,96 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady }: 
     // Rak & tanaman ruangan
     box(3, 2, 0.4, 0x5a3c26, -10, 1, -9.8); [0.5, 1.1, 1.7].forEach((y, r) => [-1.1, -0.35, 0.4, 1.1].forEach((x, c) => box(0.5, 0.35, 0.25, [0x2a4a6a, 0x8a3b2a, 0xcfc5ae, 0x4a6a3a][(r + c) % 4], -10 + x, y, -9.7)));
     box(3.2, 1.8, 0.1, 0xf5f2ea, 10, 1.5, -10.1); box(3.3, 1.9, 0.08, 0x8a8a8a, 10, 1.5, -10.15);
-    [[-19, -13], [19, -13], [-4.8, -11.6], [4.8, -11.6], [-17.8, 5], [-5.4, 5.2], [5.2, 5.4], [-19, 12], [13, -3.3], [-13.5, -3.3]].forEach(([x, z]) => plant(x, z, 1 + ((x + z) % 3) * 0.08));
+    [[-19, -13], [19, -13], [-7.2, -11.6], [7.2, -11.6], [-17.8, 5], [-5.4, 5.2], [5.2, 5.4], [-19, 12], [13, -3.3], [-13.5, -3.3]].forEach(([x, z]) => plant(x, z, 1 + ((x + z) % 3) * 0.08));
+
+    // ===== Furnitur ruangan =====
+    type AddBox = (w: number, h: number, d: number, color: THREE.ColorRepresentation, x: number, y: number, z: number, o?: THREE.MeshStandardMaterialParameters) => THREE.Mesh;
+    const furn = (x: number, z: number, rotY: number, build: (add: AddBox) => void) => {
+      const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = rotY; scene.add(g);
+      build((w, h, d, color, lx, ly, lz, o = {}) => {
+        const geo = new THREE.BoxGeometry(w, h, d); disposables.push(geo);
+        const m = new THREE.Mesh(geo, mat(color, o)); m.position.set(lx, ly, lz); m.castShadow = true; m.receiveShadow = true; g.add(m); return m;
+      });
+    };
+    const sofa = (x: number, z: number, rot: number, color: number) => furn(x, z, rot, add => {
+      add(2.2, 0.4, 0.95, color, 0, 0.3, 0); add(2.2, 0.65, 0.25, color, 0, 0.75, -0.36); add(0.25, 0.6, 0.95, color, -1.1, 0.5, 0); add(0.25, 0.6, 0.95, color, 1.1, 0.5, 0);
+      add(0.9, 0.14, 0.7, 0xffffff, -0.5, 0.58, 0.05, { color: new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.25) }); add(0.9, 0.14, 0.7, 0xffffff, 0.5, 0.58, 0.05, { color: new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.25) });
+      add(0.08, 0.12, 0.08, 0x2a2018, -0.95, 0.06, 0.35); add(0.08, 0.12, 0.08, 0x2a2018, 0.95, 0.06, 0.35);
+    });
+    const coffeeTable = (x: number, z: number, rot = 0) => furn(x, z, rot, add => {
+      add(1.1, 0.06, 0.6, 0x3a2a1e, 0, 0.42, 0); [[-0.5, -0.25], [0.5, -0.25], [-0.5, 0.25], [0.5, 0.25]].forEach(([lx, lz]) => add(0.05, 0.4, 0.05, 0x2a2018, lx, 0.2, lz));
+      add(0.14, 0.12, 0.14, 0xf5f5f5, -0.2, 0.51, 0.05); add(0.3, 0.03, 0.2, 0xc9a24a, 0.25, 0.47, -0.05, { metalness: 0.6 });
+    });
+    const rug = (x: number, z: number, w: number, d: number, c1: number, c2: number) => { flat(w, d, c2, x, 0.075, z); flat(w - 0.4, d - 0.4, c1, x, 0.085, z); };
+    const floorLamp = (x: number, z: number) => { cyl(0.18, 0.2, 0.05, 0x222222, x, 0.03, z); cyl(0.025, 0.025, 1.6, 0x888888, x, 0.85, z); cyl(0.22, 0.3, 0.38, 0xfff0c8, x, 1.75, z, { emissive: 0xffd98a, emissiveIntensity: 0.9 }); };
+    const painting = (x: number, y: number, z: number, rot: number, w: number, h: number, c1: number, c2: number, c3: number) => furn(x, z, rot, add => {
+      add(w + 0.16, h + 0.16, 0.06, 0xc9a24a, 0, y, 0, { metalness: 0.6, roughness: 0.35 }); add(w, h, 0.07, c1, 0, y, 0.01);
+      add(w * 0.8, h * 0.28, 0.08, c2, 0, y - h * 0.2, 0.02); add(w * 0.35, h * 0.35, 0.09, c3, -w * 0.18, y + h * 0.15, 0.03);
+    });
+    const wallTV = (x: number, y: number, z: number, rot: number, w: number, h: number, c: number) => furn(x, z, rot, add => {
+      add(w + 0.1, h + 0.1, 0.08, 0x0e1014, 0, y, 0); const sc = add(w, h, 0.02, c, 0, y, 0.05, { emissive: c, emissiveIntensity: 0.55 }); sc.castShadow = false;
+      add(w * 0.5, 0.06, 0.03, 0xffffff, -w * 0.15, y + h * 0.2, 0.065, { emissive: 0xffffff, emissiveIntensity: 0.4 }); add(w * 0.3, 0.05, 0.03, 0xffffff, -w * 0.25, y, 0.065, { emissive: 0xffffff, emissiveIntensity: 0.3 });
+    });
+    const clock = (x: number, y: number, z: number) => {
+      const c = cyl(0.4, 0.4, 0.06, 0xf5f2ea, x, y, z); c.rotation.x = Math.PI / 2; cyl(0.43, 0.43, 0.04, 0xc9a24a, x, y, z - 0.01, { metalness: 0.6 }).rotation.x = Math.PI / 2;
+      box(0.03, 0.26, 0.02, 0x111111, x, y + 0.1, z + 0.05); box(0.2, 0.03, 0.02, 0x111111, x + 0.08, y, z + 0.05);
+    };
+    const cabinet = (x: number, z: number, rot = 0) => furn(x, z, rot, add => {
+      add(0.8, 1.3, 0.6, 0x9aa4ad, 0, 0.65, 0, { metalness: 0.3 }); [0.25, 0.65, 1.05].forEach(y => { add(0.7, 0.3, 0.02, 0x8a949d, 0, y, 0.3); add(0.2, 0.03, 0.03, 0x333, 0, y, 0.32); });
+    });
+    const serverRack = (x: number, z: number) => {
+      furn(x, z, 0, add => {
+        add(0.85, 2.1, 0.8, 0x14181f, 0, 1.05, 0, { metalness: 0.4 });
+        for (let i = 0; i < 7; i++) { add(0.7, 0.14, 0.02, 0x232a35, 0, 0.3 + i * 0.27, 0.41); add(0.05, 0.05, 0.03, i % 2 ? 0x4cff8a : 0x4cc2ff, -0.25, 0.3 + i * 0.27, 0.42, { emissive: i % 2 ? 0x2cff6a : 0x2caaff, emissiveIntensity: 1.4 }); }
+      });
+    };
+    const beanbag = (x: number, z: number, c: number) => { sph(0.55, c, x, 0.4, z, 0.7); sph(0.3, c, x + 0.05, 0.75, z - 0.25, 0.8); };
+    const umbrella = (x: number, z: number, c: number) => {
+      cyl(0.04, 0.04, 2.4, 0xdddddd, x, 1.2, z);
+      const cg = new THREE.ConeGeometry(1.5, 0.55, 16); disposables.push(cg); const m = new THREE.Mesh(cg, mat(c, { side: THREE.DoubleSide })); m.position.set(x, 2.5, z); m.castShadow = true; scene.add(m);
+    };
+
+    // Lobi: sofa tunggu + karpet
+    rug(0, -9.9, 3.2, 1.8, 0x7a5a3e, 0xc9a24a);
+    sofa(-4.4, -12.2, 0, 0x8a6a4a); sofa(4.4, -12.2, 0, 0x8a6a4a); coffeeTable(-4.4, -10.9); coffeeTable(4.4, -10.9);
+    painting(-8.5, 1.9, -13.7, 0, 2.2, 1.2, 0x2a4a6a, 0xe8c36a, 0xcf6a4a); painting(8.5, 1.9, -13.7, 0, 2.2, 1.2, 0x3a2a4a, 0x7ad0a8, 0xe8a43a);
+    clock(-12, 2.3, -13.6); floorLamp(-6.6, -12.6); floorLamp(6.6, -12.6);
+
+    // Ruang Pimpinan
+    rug(-10, -7.4, 4.6, 3.4, 0x6a2a2e, 0xc9a24a);
+    sofa(-13.2, -5.4, Math.PI / 2, 0x3b4a5a); coffeeTable(-11.9, -5.4, Math.PI / 2); floorLamp(-13.6, -9.4); floorLamp(-6.1, -4.4);
+    painting(-6.8, 1.9, -10.1, 0, 2.2, 1.2, 0x2a3a4a, 0xe8c36a, 0xcf6a4a);
+    sph(0.18, 0x2f6fa8, -8.9, 1.17, -8.3); cyl(0.03, 0.03, 0.12, 0xc9a24a, -8.9, 1.05, -8.3); cyl(0.06, 0.08, 0.06, 0x111111, -11.0, 1.04, -8.5);
+
+    // Ruang Riset
+    rug(10, -7.4, 4.6, 3.4, 0x3b5a6a, 0xa9bcc8);
+    serverRack(13.6, -9.5); serverRack(12.6, -9.5); beanbag(6.9, -5.1, 0xd9703a); beanbag(7.9, -4.6, 0x3a8ad9);
+    wallTV(6.9, 1.7, -10.1, 0, 1.8, 1.0, 0x1f6fc8); cabinet(6.5, -9.6); box(0.9, 0.7, 0.6, 0x6b4a32, 13.3, 0.35, -4.9); box(0.6, 0.3, 0.45, 0xe8e8e8, 13.3, 0.85, -4.9);
+
+    // Ruang Produksi
+    rug(-9, 3.2, 8, 3.8, 0x5a4636, 0xc9a24a);
+    wallTV(-9, 1.7, -0.6, 0, 3.0, 1.35, 0x7a2fc8); 
+    box(0.1, 2.3, 3.2, 0x2fbf4a, -15.85, 1.15, 3.2); box(0.5, 0.03, 0.5, 0x222222, -15.3, 0.03, 3.2);
+    [[-15.2, 1.8], [-15.2, 4.9]].forEach(([x, z]) => { cyl(0.03, 0.03, 1.9, 0x222222, x, 0.95, z); box(0.5, 0.5, 0.18, 0xf5f2ea, x + 0.1, 1.95, z, { emissive: 0xffffff, emissiveIntensity: 0.7 }); });
+    cabinet(-3.2, -0.2, 0); box(1.4, 0.8, 0.6, 0x5a3c26, -6.5, 0.4, 5.3); box(0.5, 0.3, 0.4, 0x222222, -6.8, 0.95, 5.3); beanbag(-3.2, 5.0, 0xd94a6a);
+
+    // Ruang Tinjau & QA
+    rug(10, 3.0, 5, 3.4, 0x6a5a3a, 0xc9a24a);
+    wallTV(10, 1.7, -0.6, 0, 2.6, 1.3, 0x2fb878); cabinet(6.5, 0.1); sofa(13.5, 4.3, -Math.PI / 2, 0x4a5a3b); coffeeTable(12.2, 4.3, Math.PI / 2); floorLamp(13.8, 0.6);
+
+    // Tayang & Distribusi
+    rug(-1, 10.5, 16, 3.6, 0x4a5a6a, 0xc9a24a);
+    clock(-8, 1.6, 7.65); wallTV(-4.5, 1.5, 7.62, 0, 2.2, 1.1, 0x2fa0c8); cabinet(-11.4, 9.0, Math.PI / 2); cabinet(-11.4, 10.0, Math.PI / 2); cabinet(-11.4, 11.0, Math.PI / 2);
+    cyl(0.17, 0.17, 0.45, 0x5ab8e8, 8.6, 1.35, 8.3, { transparent: true, opacity: 0.8 }); box(0.45, 0.95, 0.45, 0xf1f1f1, 8.6, 0.48, 8.3); box(1.0, 0.7, 0.6, 0x6b4a32, 6.2, 0.35, 8.3); box(0.6, 0.3, 0.45, 0xe8e8e8, 6.2, 0.85, 8.3);
+    floorLamp(-11.3, 12.8);
+
+    // Kafe: isi bar
+    [-2.2, -1.2, 1.4, 2.0].forEach((x, i) => { cyl(0.07, 0.07, 0.28, [0x6a3a2a, 0x2a6a3a, 0xc9a24a, 0x2a4a6a][i], x, 1.26, -6.8); });
+    sph(0.35, 0xdff4ff, 0.2, 1.3, -6.9, 0.8, { transparent: true, opacity: 0.35 }); cyl(0.38, 0.38, 0.06, 0xf0e6d2, 0.2, 1.14, -6.9);
+    painting(0, 1.5, -8.28, 0, 1.6, 0.9, 0x2a3a2a, 0xe8c36a, 0x8a3b2a);
+
+    // Dek kolam: payung & meja samping
+    umbrella(17.9, 12.4, 0xf4d03f); box(0.5, 0.5, 0.5, 0xf1eee6, 19.4, 0.25, 12.3); cyl(0.07, 0.07, 0.2, 0xff7a3d, 19.4, 0.6, 12.3);
 
     // Meja kerja
     const seat: Record<string, THREE.Vector3> = {};
