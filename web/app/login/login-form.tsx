@@ -22,11 +22,11 @@ export function LoginForm() {
       if (mode === "masuk") {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
-        router.push("/dashboard"); router.refresh();
+        router.push("/"); router.refresh();
       } else {
         const { data, error } = await supabase.auth.signUp({ email, password });
         if (error) throw error;
-        if (data.session) { router.push("/dashboard"); router.refresh(); }
+        if (data.session) { router.push("/"); router.refresh(); }
         else setMsg({ ok: true, text: "Akun dibuat. Cek email kamu untuk konfirmasi, lalu masuk." });
       }
     } catch (err) {

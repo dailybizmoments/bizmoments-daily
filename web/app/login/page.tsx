@@ -19,7 +19,7 @@ export default function LoginPage() {
             <CardDescription>{hasSupabase ? "Akun baru mendapat 10 kredit awal." : "Mode demo: login belum aktif karena Supabase belum dikonfigurasi."}</CardDescription>
           </CardHeader>
           <CardContent>
-            {hasSupabase ? <LoginForm /> : <Button asChild className="w-full"><Link href="/dashboard">Lihat dashboard demo</Link></Button>}
+            {hasSupabase ? <LoginForm /> : <Button asChild className="w-full"><Link href="/">Buka kantor</Link></Button>}
           </CardContent>
         </Card>
       </div>

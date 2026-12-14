@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
-import { ArrowLeft, Bell, Pause, Play, RotateCcw, ScrollText } from "lucide-react";
+import { Bell, Pause, Play, RotateCcw, ScrollText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { OfficeScene } from "@/components/office/scene";
 import { AgentPanel } from "@/components/office/agent-panel";
@@ -45,7 +44,7 @@ export function OfficeGame({ live, anon = false }: { live: boolean; anon?: boole
       {gl === false && (
         <div className="absolute inset-0 z-20 grid place-items-center bg-background p-6 text-center">
           <div><p className="mb-3">Browser ini tidak mendukung WebGL, jadi kantor 3D tidak bisa ditampilkan.</p>
-            <Button asChild><Link href="/dashboard/kantor">Buka versi tabel</Link></Button></div>
+            </div>
         </div>
       )}
 
@@ -53,7 +52,6 @@ export function OfficeGame({ live, anon = false }: { live: boolean; anon?: boole
         {/* Bar atas */}
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className={cn(glass, "flex flex-wrap items-center gap-2 px-3 py-2")}>
-            <Button asChild variant="ghost" size="sm"><Link href="/dashboard"><ArrowLeft />Dashboard</Link></Button>
             <span className="text-2xl font-bold tabular-nums">{fmtTime(now)}</span>
             <span className="hidden text-xs text-muted-foreground sm:inline">{phase}</span>
             <Button variant="secondary" size="icon" className="size-8" onClick={toggle} aria-label={running ? "Jeda" : "Putar"}>{running ? <Pause /> : <Play />}</Button>
