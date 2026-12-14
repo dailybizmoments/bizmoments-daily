@@ -4,8 +4,16 @@ Sembilan agen AI (Arya, Nadia, Bayu, Sinta, Reza, Wulan, Galih, Dinda, Putri) un
 Dua titik cek Owner: **sebelum produksi** dan **sebelum tayang**. Agen tidak memposting apa pun sendiri.
 
 ## Isi
-- `index.html`, `app.js`, `style.css`, `agents.js` – dashboard statis (simulasi, ruang perintah, akun, karyawan). Tanpa build; bisa di GitHub Pages.
+- `index.html`, `app.js`, `style.css`, `agents.js`, `sim.js` – dashboard statis (simulasi, ruang perintah, akun, karyawan). Tanpa build; bisa di GitHub Pages.
 - `worker/` – Cloudflare Worker yang menyimpan kunci Claude API dan meneruskan permintaan.
+
+## Kantor 3D
+Buka `kantor3d.html` (lewat server statis, mis. GitHub Pages atau `python3 -m http.server`; modul ES tidak jalan dari `file://`).
+- Putar kamera dengan menyeret, zoom dengan scroll/cubit, klik agen untuk detail.
+- Agen berjalan ke meja saat bekerja, ke lounge saat istirahat, dan keluar saat belum masuk / sudah pulang. Tanda **!** = menunggu keputusan Owner.
+- Keputusan Setujui/Revisi/Tolak dibagikan dengan dashboard 2D (localStorage yang sama).
+- Three.js (MIT) dikemas lokal di `vendor/three/` (versi 0.187, diperkecil); tanpa build dan tanpa CDN.
+- `sim.js` = mesin simulasi bersama; `office3d.js` = scene 3D.
 
 ## Simulasi kantor
 - Geser slider waktu atau tekan ▶ untuk menjalankan hari kerja (08.30–18.00); **Reset** mengembalikan ke awal.

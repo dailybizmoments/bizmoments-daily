@@ -38,3 +38,4 @@ dialog::backdrop{background:#000a}dialog pre{min-height:0}
 .pend.urgent{border-left-color:#f0b24a}
 .cst{margin-top:4px;color:var(--mut);font-size:.8rem;font-weight:600}.cst.wait{color:var(--ac)}
 @media(max-width:720px){.agent{font-size:.65rem}.agent .st{padding:1px 5px}.zone{font-size:.6rem}}
+a.btn{text-decoration:none;display:inline-block}

@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kantor 3D · Studio Klip</title>
+<meta name="description" content="Kantor 3D interaktif berisi sembilan karyawan AI Studio Klip. Putar kamera, klik agen, dan setujui pekerjaan di dua titik cek Owner.">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="kantor3d.css">
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.js"}}</script>
+</head>
+<body class="v3d">
+<canvas id="scene" aria-label="Kantor 3D"></canvas>
+
+<header class="hud top">
+  <a class="btn" href="index.html">← Dashboard</a>
+  <strong class="ttl">Kantor 3D</strong>
+  <span id="clock" class="clock">08.30</span><span id="phase" class="muted">Persiapan</span>
+  <button id="play" class="btn" aria-label="Putar">▶</button>
+  <button id="speed" class="btn">1×</button>
+  <input id="timeSlider" type="range" min="510" max="1080" step="5" value="510" aria-label="Waktu simulasi">
+  <button id="resetSim" class="btn" title="Reset simulasi dan keputusan">Reset</button>
+</header>
+
+<aside class="hud side">
+  <section class="card"><h2>Menunggu keputusan <span id="pendingCount" class="count">0</span></h2><div id="pending"><p class="muted">Tidak ada.</p></div></section>
+  <section class="card"><h2>Ringkasan</h2><ul id="log" class="log"></ul></section>
+</aside>
+
+<aside id="agentPanel" class="hud agentpanel card" hidden></aside>
+<p class="hud hint">Seret untuk memutar · scroll untuk zoom · klik agen untuk detail · data simulasi contoh</p>
+<div id="nogl" class="nogl" hidden>Browser ini tidak mendukung WebGL. Coba Chrome, Edge, Firefox, atau Safari terbaru, atau pakai <a href="index.html">dashboard 2D</a>.</div>
+
+<script src="agents.js"></script>
+<script src="sim.js"></script>
+<script type="module" src="office3d.js"></script>
+</body>
+</html>

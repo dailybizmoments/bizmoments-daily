@@ -5,7 +5,7 @@ const store = { get:(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}ca
 const byId = id => AGENTS.find(a => a.id === id);
 
 /* ---------- Simulasi kantor ---------- */
-const DAY_START = 510, DAY_END = 1080, URGENT_AFTER = 60;
+const { DAY_START, DAY_END, URGENT_AFTER } = SimEngine;
 // Tata letak denah: x = pusat zona (%), y = baris label zona (%), agen di bawah label, tersebar rata.
 const ZONES = { "Ruang Pimpinan":[22,6], "Riset":[72,6], "Produksi":[30,36], "Tinjau & QA":[72,36], "Tayang & Distribusi":[50,64] };
 const SPREAD = 22; // jarak antar agen dalam satu zona (%)
@@ -26,43 +26,8 @@ let now = DAY_START, playing = false, speed = 1, tick;
 let decisions = store.get("decisions", {});   // { idGerbang: {d:"Disetujui|Revisi|Ditolak", t:menit} }
 const saveDec = () => store.set("decisions", decisions);
 
-function approvedAt(g){
-  for (const id of [g, g+"-r"]) { const x = decisions[id]; if (x && x.d === "Disetujui" && x.t <= now) return x.t; }
-  return null;
-}
-// Susun semua kejadian yang berlaku pada keadaan keputusan Owner saat ini.
-function buildEvents(){
-  const ev = [];
-  SIM.forEach(e => {
-    if (e.after) { const a = approvedAt(e.after); if (a == null) return; ev.push({ ...e, t: a + e.dt }); }
-    else ev.push({ ...e });
-  });
-  Object.entries(decisions).forEach(([id, x]) => {
-    if (x.t > now) return;
-    const base = SIM.find(e => e.id === id) || ev.find(e => e.id === id);
-    if (!base) return;
-    const who = base.who, nm = byId(who).name, label = base.approve.replace(/^\(Revisi\) /,"").slice(0,50);
-    ev.push({ t:x.t, owner:true, log:`Owner: ${x.d} — ${label}…`,
-      who, state: x.d === "Disetujui" ? "Bekerja" : x.d === "Revisi" ? "Merevisi" : "Istirahat" });
-    if (x.d === "Revisi" && !id.endsWith("-r")) {
-      ev.push({ t:x.t + 60, who, state:"Menunggu Owner", log:`${nm}: revisi selesai, diajukan ulang`, id:id+"-r", approve:"(Revisi) "+base.approve });
-    }
-  });
-  return ev.sort((a, b) => a.t - b.t);
-}
-
 function render(){
-  const ev = buildEvents().filter(e => e.t <= now);
-  const state = {};
-  AGENTS.forEach(a => state[a.id] = INITIAL_PRESENT.includes(a.id) ? "Istirahat" : "Belum masuk");
-  const logs = [], pending = [];
-  ev.forEach(e => {
-    if (e.who) state[e.who] = e.state;
-    if (e.log) logs.push({ t:e.t, text:e.log });
-    if (e.approve && !(decisions[e.id] && decisions[e.id].t <= now)) pending.push({ id:e.id, who:e.who, t:e.t, text:e.approve });
-  });
-  const waiting = new Set(pending.map(p => p.who));
-  if (now >= DAY_END) AGENTS.forEach(a => { if (!waiting.has(a.id)) state[a.id] = "Sudah pulang"; });
+  const { state, waiting, logs, pending } = SimEngine.compute(decisions, now);
   AGENTS.forEach(a => setState(a.id, state[a.id], waiting.has(a.id)));
   $("#clock").textContent = fmt(now);
   $("#timeSlider").value = now;
