@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { AGENTS } from "@/lib/agents";
 
 type Api = { apply: (state: Record<string, string>, waiting: Set<string>) => void; select: (id: string | null) => void; setTime: (now: number) => void };
@@ -22,6 +23,26 @@ const ZONES: Record<string, { c: [number, number]; size: [number, number]; color
   Kantin: { c: [17.3, -3.4], size: [5.4, 18.7], color: 0xd9b98a },
   "Kantin Timur": { c: [-16.2, 10.6], size: [7.6, 6.2], color: 0xd9b98a },
 };
+
+// Gabungkan semua mesh statis yang bermaterial sama jadi satu (ribuan draw call -> puluhan).
+function mergeStatic(scene: THREE.Scene, keep: Set<THREE.Object3D>, disposables: { dispose: () => void }[]) {
+  scene.updateMatrixWorld(true);
+  const groups = new Map<string, { mat: THREE.MeshStandardMaterial; geos: THREE.BufferGeometry[]; meshes: THREE.Mesh[]; shadow: boolean }>();
+  scene.traverse(o => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh || (m as unknown as THREE.InstancedMesh).isInstancedMesh || keep.has(o)) return;
+    const mt = m.material as THREE.MeshStandardMaterial; if (Array.isArray(mt) || !mt.isMeshStandardMaterial || mt.map) return;
+    const key = [mt.color.getHex(), mt.emissive.getHex(), mt.emissiveIntensity, mt.roughness, mt.metalness, mt.transparent, mt.opacity, mt.side, m.castShadow].join("|");
+    let g = groups.get(key); if (!g) { g = { mat: mt, geos: [], meshes: [], shadow: m.castShadow }; groups.set(key, g); }
+    const geo = m.geometry.clone(); geo.applyMatrix4(m.matrixWorld); g.geos.push(geo); g.meshes.push(m);
+  });
+  groups.forEach(g => {
+    const merged = mergeGeometries(g.geos, false); g.geos.forEach(x => x.dispose());
+    if (!merged) return;
+    g.meshes.forEach(m => m.parent?.remove(m));
+    const mesh = new THREE.Mesh(merged, g.mat); mesh.castShadow = g.shadow; mesh.receiveShadow = true; scene.add(mesh); disposables.push(merged);
+  });
+}
 
 const lerpColor = (a: number, b: number, t: number) => new THREE.Color(a).lerp(new THREE.Color(b), t);
 
@@ -46,7 +67,7 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady }: 
     let renderer: THREE.WebGLRenderer;
     try { renderer = new THREE.WebGLRenderer({ antialias: true }); } catch { onReady?.(false); return; }
     onReady?.(true);
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     el.appendChild(renderer.domElement);
@@ -114,11 +135,17 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady }: 
     // jalan setapak batu dari pintu masuk
     for (let i = 0; i < 6; i++) box(2.6, 0.08, 1.5, i % 2 ? 0xcfc8b6 : 0xbdb6a4, 0, -0.46, 14.6 + i * 1.8).castShadow = false;
     box(3.2, 0.2, 0.8, 0xcfc8b6, 0, -0.3, 14.2); box(3.6, 0.1, 0.6, 0xbdb6a4, 0, -0.25, 14.0);
-    const tree = (x: number, z: number, k = 1) => {
-      cyl(0.18 * k, 0.26 * k, 1.8 * k, 0x6b4a2a, x, -0.5 + 0.9 * k, z);
-      [[0, 2.4, 0, 1.2], [0.7, 2.0, 0.3, 0.9], [-0.7, 2.1, -0.3, 0.95], [0.1, 3.1, 0, 0.8]].forEach(([dx, dy, dz, r], i) => sph(r * k, [0x3f8a3a, 0x4a9a42, 0x377a33, 0x56a84a][i], x + dx * k, -0.5 + dy * k, z + dz * k, 1));
+    // Dekor lahan memakai InstancedMesh agar ringan (puluhan pohon = beberapa draw call saja)
+    type Inst = { m: THREE.Matrix4; c: THREE.Color };
+    const trunks: Inst[] = [], leaves: Inst[] = [], blooms: Inst[] = [];
+    const put = (list: Inst[], x: number, y: number, z: number, sx: number, sy: number, sz: number, color: number) => {
+      list.push({ m: new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion(), new THREE.Vector3(sx, sy, sz)), c: new THREE.Color(color) });
     };
-    const bush = (x: number, z: number, k = 1) => { sph(0.55 * k, 0x3a8a3a, x, -0.2, z, 0.8); sph(0.4 * k, 0x4a9a46, x + 0.45 * k, -0.28, z + 0.1, 0.8); };
+    const tree = (x: number, z: number, k = 1) => {
+      put(trunks, x, -0.5 + 0.9 * k, z, 0.22 * k, 1.8 * k, 0.22 * k, 0x6b4a2a);
+      [[0, 2.4, 0, 1.2], [0.7, 2.0, 0.3, 0.9], [-0.7, 2.1, -0.3, 0.95], [0.1, 3.1, 0, 0.8]].forEach(([dx, dy, dz, r], i) => put(leaves, x + dx * k, -0.5 + dy * k, z + dz * k, r * k, r * k, r * k, [0x3f8a3a, 0x4a9a42, 0x377a33, 0x56a84a][i]));
+    };
+    const bush = (x: number, z: number, k = 1) => { put(leaves, x, -0.2, z, 0.55 * k, 0.44 * k, 0.55 * k, 0x3a8a3a); put(leaves, x + 0.45 * k, -0.28, z + 0.1, 0.4 * k, 0.32 * k, 0.4 * k, 0x4a9a46); };
     for (let i = 0; i < 9; i++) { tree(-27 + (i % 3) * 2.4, -16 + i * 3.6, 1 + (i % 4) * 0.12); tree(25 + (i % 3) * 2.4, -15 + i * 3.7, 1 + ((i + 1) % 4) * 0.12); }
     [-20, -14, -8, 8, 14, 20, 26].forEach((x, i) => tree(x * 1.05, -19 - (i % 2) * 1.5, 1.1));
     [-26, -21, -15, -9, 9, 15, 21, 26].forEach((x, i) => { tree(x, 20 + (i % 3) * 1.6, 0.95); });
@@ -127,8 +154,15 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady }: 
     let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
     for (let i = 0; i < 120; i++) {
       const fx = (rnd() - 0.5) * 62, fz = -24 + rnd() * 52; if (Math.abs(fx) < 20.8 && fz > -14.6 && fz < 15) continue; if (Math.abs(fx) < 1.6 && fz > 14) continue;
-      sph(0.11, [0xffd23a, 0xff6a8a, 0xffffff, 0xb28aff][i % 4], fx, -0.42, fz, 0.8);
+      put(blooms, fx, -0.42, fz, 0.11, 0.09, 0.11, [0xffd23a, 0xff6a8a, 0xffffff, 0xb28aff][i % 4]);
     }
+    const instance = (geo: THREE.BufferGeometry, list: Inst[], shadow: boolean) => {
+      disposables.push(geo); const m = mat(0xffffff); const im = new THREE.InstancedMesh(geo, m, list.length);
+      list.forEach((it, i) => { im.setMatrixAt(i, it.m); im.setColorAt(i, it.c); }); im.castShadow = shadow; im.receiveShadow = false; im.frustumCulled = false; scene.add(im);
+    };
+    instance(new THREE.CylinderGeometry(0.8, 1.1, 1, 8), trunks, false);
+    instance(new THREE.SphereGeometry(1, 10, 8), leaves, false);
+    instance(new THREE.SphereGeometry(1, 6, 4), blooms, false);
     [4, 7, 10, 13].forEach(i => { const z = 14.6 + i * 0.9; cyl(0.05, 0.05, 1.2, 0x333840, -2, 0.1, z); sph(0.14, 0xffe0a0, -2, 0.75, z, 1, { emissive: 0xffc860, emissiveIntensity: 1.4 }); cyl(0.05, 0.05, 1.2, 0x333840, 2, 0.1, z); sph(0.14, 0xffe0a0, 2, 0.75, z, 1, { emissive: 0xffc860, emissiveIntensity: 1.4 }); });
     const fg = new THREE.PlaneGeometry(40, 28); disposables.push(fg);
     const floor = new THREE.Mesh(fg, mat(0xe6dfd0, { roughness: 0.4 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
@@ -338,6 +372,8 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady }: 
       box(0.7, 0.1, 0.7, 0x1a1d22, x, 0.55, z + 1.25); box(0.7, 0.85, 0.1, 0x1a1d22, x, 1.0, z + 1.62); cyl(0.04, 0.04, 0.5, 0x555a62, x, 0.27, z + 1.25);
       seat[a.id] = new THREE.Vector3(x, 0, z + 1.25);
     });
+
+    mergeStatic(scene, new Set(windows), disposables);
 
     // Karakter
     const DOOR = new THREE.Vector3(0, 0, 13);
