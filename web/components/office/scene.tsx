@@ -7,8 +7,8 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { AGENTS } from "@/lib/agents";
 
-type Api = { apply: (state: Record<string, string>, waiting: Set<string>) => void; select: (id: string | null) => void; setTime: (now: number) => void };
-type Props = { state: Record<string, string>; waiting: Set<string>; selected: string | null; now: number; onPick: (id: string | null) => void; onReady?: (ok: boolean) => void; quality?: "auto" | "lite" | "high" };
+type Api = { apply: (state: Record<string, string>, waiting: Set<string>) => void; select: (id: string | null) => void; setTime: (now: number, mood: "auto" | "day" | "night") => void };
+type Props = { state: Record<string, string>; waiting: Set<string>; selected: string | null; now: number; onPick: (id: string | null) => void; onReady?: (ok: boolean) => void; quality?: "auto" | "lite" | "high"; mood?: "auto" | "day" | "night" };
 
 const ABSENT = ["Belum masuk", "Sudah pulang"];
 const DESKS: Record<string, [number, number]> = {
@@ -110,7 +110,7 @@ function textSprite(draw: (g: CanvasRenderingContext2D, w: number, h: number, ..
   return { sp, redraw };
 }
 
-export function OfficeScene({ state, waiting, selected, now, onPick, onReady, quality: qmode = "auto" }: Props) {
+export function OfficeScene({ state, waiting, selected, now, onPick, onReady, quality: qmode = "auto", mood = "auto" }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const api = useRef<Api | null>(null);
   const pickRef = useRef(onPick);
@@ -144,6 +144,9 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady, qu
 
     if (!lite) { const pm = new THREE.PMREMGenerator(renderer); const envTex = pm.fromScene(new RoomEnvironment(), 0.04).texture; scene.environment = envTex; scene.environmentIntensity = 0.5; pm.dispose(); }
     const hemi = new THREE.HemisphereLight(0xfff1d6, 0x6b5a48, 1.15); scene.add(hemi);
+    const warm = new THREE.AmbientLight(0xffd9a0, 0); scene.add(warm); // cahaya lampu ruangan di malam hari
+    const starGeo = new THREE.BufferGeometry(); { const n = 260, arr = new Float32Array(n * 3); for (let i = 0; i < n; i++) { arr[i * 3] = (Math.random() - 0.5) * 220; arr[i * 3 + 1] = 12 + Math.random() * 70; arr[i * 3 + 2] = -70 - Math.random() * 30; } starGeo.setAttribute("position", new THREE.BufferAttribute(arr, 3)); }
+    const starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 2.2, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false }); const stars = new THREE.Points(starGeo, starMat); stars.visible = false; scene.add(stars);
     const sun = new THREE.DirectionalLight(0xffffff, 1.6);
     sun.position.set(-10, 22, 12); sun.castShadow = !lite; sun.shadow.mapSize.set(1536, 1536);
     Object.assign(sun.shadow.camera, { left: -22, right: 22, top: 16, bottom: -16, near: 1, far: 60 });
@@ -151,6 +154,9 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady, qu
 
     const disposables: { dispose: () => void }[] = [];
     const anim: ((t: number) => void)[] = [];
+    const lampMeshes: THREE.Mesh[] = [], glows: { sp: THREE.Sprite; k: number }[] = [];
+    const glowTex = (() => { const c = document.createElement("canvas"); c.width = c.height = 128; const g = c.getContext("2d")!; const gr = g.createRadialGradient(64, 64, 2, 64, 64, 64); gr.addColorStop(0, "rgba(255,226,150,1)"); gr.addColorStop(0.3, "rgba(255,200,110,0.45)"); gr.addColorStop(1, "rgba(255,190,90,0)"); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+    const addGlow = (x: number, y: number, z: number, size: number) => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, fog: false })); sp.position.set(x, y, z); sp.scale.set(size, size, 1); sp.visible = false; scene.add(sp); glows.push({ sp, k: size }); };
     const mat = (color: THREE.ColorRepresentation, o: THREE.MeshStandardMaterialParameters = {}) => { const m = new THREE.MeshStandardMaterial({ color, roughness: 0.75, metalness: 0.05, ...o }); disposables.push(m); return m; };
     const box = (w: number, h: number, d: number, color: THREE.ColorRepresentation, x: number, y: number, z: number, o: THREE.MeshStandardMaterialParameters = {}) => {
       const g = new THREE.BoxGeometry(w, h, d); disposables.push(g);
@@ -223,7 +229,7 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady, qu
     instance(new THREE.CylinderGeometry(0.8, 1.1, 1, 8), trunks, false);
     instance(new THREE.SphereGeometry(1, 10, 8), leaves, false);
     instance(new THREE.SphereGeometry(1, 6, 4), blooms, false);
-    [4, 7, 10, 13].forEach(i => { const z = 14.6 + i * 0.9; cyl(0.05, 0.05, 1.2, 0x333840, -2, 0.1, z); sph(0.14, 0xffe0a0, -2, 0.75, z, 1, { emissive: 0xffc860, emissiveIntensity: 1.4 }); cyl(0.05, 0.05, 1.2, 0x333840, 2, 0.1, z); sph(0.14, 0xffe0a0, 2, 0.75, z, 1, { emissive: 0xffc860, emissiveIntensity: 1.4 }); });
+    [4, 7, 10, 13].forEach(i => { const z = 14.6 + i * 0.9; [-2, 2].forEach(x => { cyl(0.05, 0.05, 1.2, 0x333840, x, 0.1, z); lampMeshes.push(sph(0.14, 0xffe0a0, x, 0.75, z, 1, { emissive: 0xffc860, emissiveIntensity: 0.2 })); addGlow(x, 0.75, z, 2.2); }); });
     const fg = new THREE.PlaneGeometry(40, 28); disposables.push(fg);
     const marble = marbleTex(); disposables.push(marble); const floor = new THREE.Mesh(fg, mat(0xffffff, { map: marble, roughness: 0.32, metalness: 0.08 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
     [-14, 0, 14].forEach(x => flat(0.12, 28, 0xc9a24a, x, 0.01, 0)); // garis emas lantai
@@ -310,7 +316,7 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady, qu
       add(0.14, 0.12, 0.14, 0xf5f5f5, -0.2, 0.51, 0.05); add(0.3, 0.03, 0.2, 0xc9a24a, 0.25, 0.47, -0.05, { metalness: 0.6 });
     });
     const rug = (x: number, z: number, w: number, d: number, c1: number, c2: number) => { flat(w, d, c2, x, 0.075, z); flat(w - 0.4, d - 0.4, c1, x, 0.085, z); };
-    const floorLamp = (x: number, z: number) => { cyl(0.18, 0.2, 0.05, 0x222222, x, 0.03, z); cyl(0.025, 0.025, 1.6, 0x888888, x, 0.85, z); cyl(0.22, 0.3, 0.38, 0xfff0c8, x, 1.75, z, { emissive: 0xffd98a, emissiveIntensity: 0.9 }); };
+    const floorLamp = (x: number, z: number) => { cyl(0.18, 0.2, 0.05, 0x222222, x, 0.03, z); cyl(0.025, 0.025, 1.6, 0x888888, x, 0.85, z); lampMeshes.push(cyl(0.22, 0.3, 0.38, 0xfff0c8, x, 1.75, z, { emissive: 0xffd98a, emissiveIntensity: 0.2 })); addGlow(x, 1.75, z, 3.0); };
     const painting = (x: number, y: number, z: number, rot: number, w: number, h: number, c1: number, c2: number, c3: number) => furn(x, z, rot, add => {
       add(w + 0.16, h + 0.16, 0.06, 0xc9a24a, 0, y, 0, { metalness: 0.6, roughness: 0.35 }); add(w, h, 0.07, c1, 0, y, 0.01);
       add(w * 0.8, h * 0.28, 0.08, c2, 0, y - h * 0.2, 0.02); add(w * 0.35, h * 0.35, 0.09, c3, -w * 0.18, y + h * 0.15, 0.03);
@@ -433,7 +439,7 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady, qu
       seat[a.id] = new THREE.Vector3(x, 0, z + 1.25);
     });
 
-    mergeStatic(scene, new Set(windows), disposables);
+    mergeStatic(scene, new Set<THREE.Object3D>([...windows, ...lampMeshes]), disposables);
 
     // Karakter
     const DOOR = new THREE.Vector3(0, 0, 13);
@@ -602,13 +608,18 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady, qu
           focus = { target: new THREE.Vector3(p.x, 1, p.z), cam: new THREE.Vector3(p.x + 4, 7, p.z + 9) };
         } else focus = null;
       },
-      setTime(now) {
-        const t = Math.min(Math.max((now - 510) / (1080 - 510), 0), 1), day = Math.sin(Math.PI * t);
-        sun.intensity = 0.5 + 1.2 * day; hemi.intensity = 0.55 + 0.6 * day;
-        sun.color.copy(lerpColor(0xffc58a, 0xffffff, Math.min(1, day * 1.6)));
-        const sky = lerpColor(0x070c20, 0x1f3f7a, day).lerp(new THREE.Color(0x3a2250), Math.max(0, t - 0.8) * 4);
+      setTime(now, mood) {
+        const t = Math.min(Math.max((now - 510) / (1080 - 510), 0), 1), sday = Math.sin(Math.PI * t);
+        const d = mood === "night" ? 0 : mood === "day" ? 1 : sday;
+        const night = mood === "night" ? 1 : mood === "day" ? 0 : Math.min(1, Math.max(0, 1 - sday / 0.45));
+        sun.intensity = 0.15 + 1.55 * d; hemi.intensity = 0.3 + 0.85 * d; warm.intensity = 0.55 * night;
+        sun.color.copy(lerpColor(0x8fa8ff, 0xffc58a, Math.min(1, d * 3))).lerp(new THREE.Color(0xffffff), Math.min(1, Math.max(0, d * 1.6 - 0.6)));
+        const sky = lerpColor(0x070c20, 0x1f3f7a, d); if (mood === "auto") sky.lerp(new THREE.Color(0x3a2250), Math.max(0, t - 0.8) * 4);
         (scene.background as THREE.Color).copy(sky); (scene.fog as THREE.Fog).color.copy(sky);
-        windows.forEach(w => { (w.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.35 + 0.9 * (1 - day); });
+        windows.forEach(w => { const m = w.material as THREE.MeshStandardMaterial; m.emissiveIntensity = 0.35 + 0.9 * night; m.emissive.copy(lerpColor(0x2a6f99, 0xffc060, night)); });
+        lampMeshes.forEach(m => { (m.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.2 + 1.9 * night; });
+        glows.forEach(gl => { gl.sp.visible = night > 0.02; (gl.sp.material as THREE.SpriteMaterial).opacity = night * 0.9; });
+        stars.visible = night > 0.05; starMat.opacity = night;
       },
     };
 
@@ -688,7 +699,7 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady, qu
 
   useEffect(() => { api.current?.apply(state, waiting); }, [state, waiting]);
   useEffect(() => { api.current?.select(selected); }, [selected]);
-  useEffect(() => { api.current?.setTime(now); }, [now]);
+  useEffect(() => { api.current?.setTime(now, mood); }, [now, mood]);
 
   return <div ref={host} className="absolute inset-0" />;
 }
