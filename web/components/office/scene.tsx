@@ -8,7 +8,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { AGENTS } from "@/lib/agents";
 
 type Api = { apply: (state: Record<string, string>, waiting: Set<string>) => void; select: (id: string | null) => void; setTime: (now: number) => void };
-type Props = { state: Record<string, string>; waiting: Set<string>; selected: string | null; now: number; onPick: (id: string | null) => void; onReady?: (ok: boolean) => void };
+type Props = { state: Record<string, string>; waiting: Set<string>; selected: string | null; now: number; onPick: (id: string | null) => void; onReady?: (ok: boolean) => void; quality?: "auto" | "lite" | "high" };
 
 const ABSENT = ["Belum masuk", "Sudah pulang"];
 const DESKS: Record<string, [number, number]> = {
@@ -110,7 +110,7 @@ function textSprite(draw: (g: CanvasRenderingContext2D, w: number, h: number, ..
   return { sp, redraw };
 }
 
-export function OfficeScene({ state, waiting, selected, now, onPick, onReady }: Props) {
+export function OfficeScene({ state, waiting, selected, now, onPick, onReady, quality: qmode = "auto" }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const api = useRef<Api | null>(null);
   const pickRef = useRef(onPick);
@@ -120,12 +120,15 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady }: 
   useEffect(() => {
     const el = host.current!;
     let renderer: THREE.WebGLRenderer;
-    try { renderer = new THREE.WebGLRenderer({ antialias: true }); } catch { onReady?.(false); return; }
+    const nav = navigator as Navigator & { deviceMemory?: number };
+    const weak = (nav.hardwareConcurrency ?? 8) <= 4 || (nav.deviceMemory ?? 8) <= 4 || matchMedia("(pointer: coarse)").matches;
+    const lite = qmode === "lite" || (qmode === "auto" && weak);
+    try { renderer = new THREE.WebGLRenderer({ antialias: !lite, powerPreference: "high-performance" }); } catch { onReady?.(false); return; }
     onReady?.(true);
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
-    renderer.shadowMap.enabled = true;
+    renderer.setPixelRatio(lite ? 1 : Math.min(devicePixelRatio, 1.5));
+    renderer.shadowMap.enabled = !lite;
     renderer.shadowMap.type = THREE.PCFShadowMap;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
+    if (!lite) { renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0; }
     el.appendChild(renderer.domElement);
     renderer.domElement.style.cssText = "display:block;width:100%;height:100%;touch-action:none";
 
@@ -139,10 +142,10 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady }: 
     controls.target.set(1, 0, 2);
     controls.enableDamping = true; controls.maxPolarAngle = Math.PI / 2.15; controls.minDistance = 5; controls.maxDistance = 80;
 
-    { const pm = new THREE.PMREMGenerator(renderer); const envTex = pm.fromScene(new RoomEnvironment(), 0.04).texture; scene.environment = envTex; scene.environmentIntensity = 0.5; pm.dispose(); }
+    if (!lite) { const pm = new THREE.PMREMGenerator(renderer); const envTex = pm.fromScene(new RoomEnvironment(), 0.04).texture; scene.environment = envTex; scene.environmentIntensity = 0.5; pm.dispose(); }
     const hemi = new THREE.HemisphereLight(0xfff1d6, 0x6b5a48, 1.15); scene.add(hemi);
     const sun = new THREE.DirectionalLight(0xffffff, 1.6);
-    sun.position.set(-10, 22, 12); sun.castShadow = true; sun.shadow.mapSize.set(1536, 1536);
+    sun.position.set(-10, 22, 12); sun.castShadow = !lite; sun.shadow.mapSize.set(1536, 1536);
     Object.assign(sun.shadow.camera, { left: -22, right: 22, top: 16, bottom: -16, near: 1, far: 60 });
     scene.add(sun);
 
@@ -186,7 +189,7 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady }: 
     // Slab gedung melayang, lantai marmer, dinding
     box(41, 1, 29.4, 0x3b2d22, 0, -0.55, 0.7); box(41.4, 0.1, 29.8, 0xc9a24a, 0, -0.11, 0.7, { metalness: 0.6, roughness: 0.4 }).castShadow = false;
     // Lahan hijau di sekeliling gedung
-    box(66, 1.3, 54, 0x6b4a32, 0, -1.15, 1.5).castShadow = false;
+    box(66, 1.2, 54, 0x6b4a32, 0, -1.15, 1.5).castShadow = false; // puncak tanah sedikit di bawah rumput (hindari z-fighting/berkedip)
     { const gt = grassTex(); disposables.push(gt); box(66, 0.16, 54, 0xffffff, 0, -0.58, 1.5, { map: gt, roughness: 0.95 }).castShadow = false; }
     box(66.3, 0.1, 54.3, 0x3f7d2e, 0, -0.66, 1.5).castShadow = false;
     // jalan setapak batu dari pintu masuk
@@ -564,6 +567,18 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady }: 
       return [...routeOut(rf, from), ...routeOut(rt, to).reverse(), to.clone()];
     };
 
+    if (lite) scene.add(new THREE.AmbientLight(0xffffff, 0.75)); // pengganti pantulan lingkungan
+    if (lite) {
+      // Mode ringan: material Lambert (jauh lebih murah dari PBR), tanpa bayangan
+      const cache = new Map<THREE.Material, THREE.Material>();
+      scene.traverse(o => {
+        const m = o as THREE.Mesh; if (!m.isMesh) return;
+        const st = m.material as THREE.MeshStandardMaterial; if (!st.isMeshStandardMaterial) return;
+        let lm = cache.get(st);
+        if (!lm) { lm = new THREE.MeshLambertMaterial({ color: st.color, map: st.map, vertexColors: st.vertexColors, emissive: st.emissive, emissiveIntensity: st.emissiveIntensity, transparent: st.transparent, opacity: st.opacity, side: st.side }); cache.set(st, lm); disposables.push(lm); }
+        m.material = lm; m.castShadow = false; m.receiveShadow = false;
+      });
+    }
     let selectedId: string | null = null;
     let focus: { target: THREE.Vector3; cam: THREE.Vector3 } | null = null;
 
@@ -626,6 +641,7 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady }: 
       resize();
     };
     const frame = () => {
+      if (lite && performance.now() - last < 30) { raf = requestAnimationFrame(frame); return; }
       const t0 = performance.now(), dt = Math.min((t0 - last) / 1000, 0.1); last = t0; elapsed += dt; anim.forEach(f => f(elapsed));
       if (++frames > 90 && document.visibilityState === "visible") { acc += dt; cnt++; if (cnt >= 60) { if (acc / cnt > 0.03 && quality < 2) degrade(); acc = 0; cnt = 0; } }
       Object.entries(actors).forEach(([id, A]) => {
@@ -668,7 +684,7 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady }: 
       dom.removeEventListener("pointerdown", onDown); dom.removeEventListener("pointerup", onUp); dom.removeEventListener("pointermove", onMove);
       controls.dispose(); disposables.forEach(d => d.dispose()); renderer.dispose(); dom.remove(); api.current = null;
     };
-  }, [onReady]);
+  }, [onReady, qmode]);
 
   useEffect(() => { api.current?.apply(state, waiting); }, [state, waiting]);
   useEffect(() => { api.current?.select(selected); }, [selected]);

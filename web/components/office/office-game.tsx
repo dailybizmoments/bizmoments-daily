@@ -21,6 +21,7 @@ export function OfficeGame({ live, anon = false }: { live: boolean; anon?: boole
   const [selected, setSelected] = useState<string | null>(null);
   const [showLog, setShowLog] = useState(false);
   const [gl, setGl] = useState<boolean | null>(null);
+  const [q, setQ] = useStored<"auto" | "lite" | "high">("kantor.kualitas", "auto");
 
   const sim = useMemo(() => computeSim(dec, now), [dec, now]);
   const phase = now < DAY_START + 30 ? "Persiapan" : now < DAY_END ? "Jam kerja" : "Selesai";
@@ -39,7 +40,7 @@ export function OfficeGame({ live, anon = false }: { live: boolean; anon?: boole
 
   return (
     <div className="fixed inset-0 overflow-hidden bg-[#0c1116]">
-      <OfficeScene state={sim.state} waiting={sim.waiting} selected={selected} now={now} onPick={setSelected} onReady={setGl} />
+      <OfficeScene key={q} quality={q} state={sim.state} waiting={sim.waiting} selected={selected} now={now} onPick={setSelected} onReady={setGl} />
 
       {gl === false && (
         <div className="absolute inset-0 z-20 grid place-items-center bg-background p-6 text-center">
@@ -62,6 +63,7 @@ export function OfficeGame({ live, anon = false }: { live: boolean; anon?: boole
 
           <div className="flex w-full flex-col items-end gap-2 sm:w-[340px]">
             <div className="flex gap-2">
+              <Button variant="secondary" size="sm" className="pointer-events-auto" onClick={() => setQ(q === "auto" ? "lite" : q === "lite" ? "high" : "auto")} aria-label="Kualitas grafis">Grafis: {q === "auto" ? "Otomatis" : q === "lite" ? "Ringan" : "Tinggi"}</Button>
               <Button variant="secondary" size="sm" className="pointer-events-auto" onClick={() => setShowLog(!showLog)}><ScrollText />Ringkasan</Button>
               <span className={cn(glass, "flex items-center gap-1.5 px-3 text-sm", sim.pending.length && "border-primary")}>
                 <Bell className={cn("size-4", sim.pending.length && "text-primary")} />{sim.pending.length}
