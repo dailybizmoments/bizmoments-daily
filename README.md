@@ -9,9 +9,11 @@ Dua titik cek Owner: **sebelum produksi** dan **sebelum tayang**. Agen tidak mem
 
 ## Website Studio Klip (`web/`)
 Aplikasi Next.js 16 + TypeScript + Tailwind v4 + komponen bergaya shadcn/ui (`web/components/ui`), AI lewat Vercel AI SDK (Claude).
-- Halaman: landing (`/`), login (`/login`), dashboard (`/dashboard`, `/dashboard/proyek`, `/dashboard/klip-baru`, `/dashboard/kredit`).
-- Data masih **contoh** (`web/lib/mock.ts`). Supabase (database + auth), pembayaran, unggah video, dan worker FFmpeg belum tersambung.
-- `POST /api/momen` memilih momen klip dari transkrip. Endpoint ditutup: butuh `ANTHROPIC_API_KEY` dan `APP_ACCESS_KEY` di environment server, dan header `x-access-key`. Tanpa itu, endpoint mengembalikan 503 dan UI menampilkan contoh hasil.
+- Halaman: landing (`/`), login/daftar (`/login`), dashboard (`/dashboard`, `/dashboard/proyek`, `/dashboard/klip-baru`, `/dashboard/kredit`).
+- **Mode demo** (tanpa variabel Supabase): data contoh, dan `/api/momen` dijaga `APP_ACCESS_KEY`.
+- **Mode live** (variabel Supabase terisi): login Supabase Auth, halaman `/dashboard/*` hanya untuk pengguna masuk (dialihkan di `proxy.ts`), proyek dan kredit dibaca dari database, dan `/api/momen` memakai sesi login serta memotong 1 kredit per pencarian yang berhasil. Akun baru mendapat 10 kredit.
+- Pembayaran, unggah video, dan worker FFmpeg belum ada. Menambah kredit dari pembelian nanti dilakukan di server (service role), tidak dari browser.
+- Pengaturan Supabase: buka SQL Editor, jalankan `web/supabase/schema.sql` sekali, lalu isi `NEXT_PUBLIC_SUPABASE_URL` dan `NEXT_PUBLIC_SUPABASE_ANON_KEY` (Project Settings → API). **Jangan** memakai atau membagikan kunci `service_role`.
 - Jalankan:
   ```bash
   cd web

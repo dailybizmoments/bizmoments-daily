@@ -6,13 +6,14 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Label, Textarea } from "@/components/ui/input";
 import { CONTOH_HASIL } from "@/lib/mock";
+import { createClient } from "@/lib/supabase/client";
 
 const CONTOH_TRANSKRIP = `[02:10] Host: Apa kesalahan terbesar founder?
 [02:14] Tamu: Kesalahan terbesar founder bukan kurang modal, tapi terlalu cepat scale.
 [11:03] Tamu: Kami hampir bangkrut tiga bulan setelah launching.
 [24:30] Tamu: Ada satu angka yang saya cek tiap pagi.`;
 
-export function KlipForm() {
+export function KlipForm({ live }: { live: boolean }) {
   const [judul, setJudul] = useState("");
   const [transkrip, setTranskrip] = useState("");
   const [jumlah, setJumlah] = useState(4);
@@ -32,10 +33,16 @@ export function KlipForm() {
         headers: { "Content-Type": "application/json", "x-access-key": kunci },
         body: JSON.stringify({ transkrip, jumlah, brief }),
       });
+      if (res.status === 402) { setCatatan("Kredit habis. Tambah kredit di halaman Kredit."); return; }
       if (res.status === 503) { setHasil(CONTOH_HASIL); setCatatan("Server belum dikonfigurasi: yang tampil adalah contoh hasil."); return; }
       if (!res.ok || !res.body) { const d = await res.json().catch(() => ({})); throw new Error(d.error || "Gagal (" + res.status + ")"); }
       const reader = res.body.getReader(), dec = new TextDecoder();
-      for (;;) { const { done, value } = await reader.read(); if (done) break; setHasil(h => h + dec.decode(value, { stream: true })); }
+      let teks = "";
+      for (;;) { const { done, value } = await reader.read(); if (done) break; teks += dec.decode(value, { stream: true }); setHasil(teks); }
+      if (live && teks.trim()) {
+        const { error } = await createClient().from("projects").insert({ judul: judul.trim() || "Tanpa judul", sumber: "Transkrip", jumlah_klip: jumlah, status: "Siap ditinjau", hasil: teks });
+        setCatatan(error ? "Hasil belum tersimpan: " + error.message : "Tersimpan ke Proyek.");
+      }
     } catch (err) {
       setCatatan(err instanceof Error ? err.message : "Terjadi kesalahan.");
     } finally { setLoading(false); }
@@ -56,7 +63,7 @@ export function KlipForm() {
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div><Label htmlFor="n">Jumlah klip</Label><Input id="n" type="number" min={1} max={10} value={jumlah} onChange={e => setJumlah(+e.target.value)} /></div>
-              <div><Label htmlFor="k">Kunci akses</Label><Input id="k" type="password" value={kunci} onChange={e => setKunci(e.target.value)} placeholder="dari server" autoComplete="off" /></div>
+              {!live && <div><Label htmlFor="k">Kunci akses</Label><Input id="k" type="password" value={kunci} onChange={e => setKunci(e.target.value)} placeholder="dari server" autoComplete="off" /></div>}
             </div>
             <div><Label htmlFor="b">Arahan (opsional)</Label><Input id="b" value={brief} onChange={e => setBrief(e.target.value)} placeholder="Fokus ke momen cerita pribadi" /></div>
             <Button type="submit" className="w-full" disabled={loading}>{loading ? <Loader2 className="animate-spin" /> : <Sparkles />}{loading ? "AI sedang bekerja…" : "Cari momen terbaik"}</Button>

@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { Coins, FolderOpen, LayoutDashboard, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Logo } from "@/components/logo";
+import { SignOutButton } from "@/components/sign-out-button";
 
 const NAV = [
   { href: "/dashboard", label: "Ringkasan", icon: LayoutDashboard },
@@ -13,7 +14,7 @@ const NAV = [
   { href: "/dashboard/kredit", label: "Kredit", icon: Coins },
 ];
 
-export function Sidebar() {
+export function Sidebar({ live }: { live: boolean }) {
   const path = usePathname();
   return (
     <>
@@ -29,7 +30,9 @@ export function Sidebar() {
             );
           })}
         </nav>
-        <p className="mt-auto px-2 text-xs text-muted-foreground">Data contoh · belum tersambung ke database</p>
+        <div className="mt-auto space-y-2">
+          {live ? <SignOutButton /> : <p className="px-2 text-xs text-muted-foreground">Mode demo · data contoh</p>}
+        </div>
       </aside>
 
       <nav className="fixed inset-x-0 bottom-0 z-20 flex justify-around border-t bg-background/95 py-2 backdrop-blur md:hidden">

@@ -5,19 +5,23 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
-import { PACKS, RIWAYAT_KREDIT, STATS } from "@/lib/mock";
+import { DbNotice } from "@/components/db-notice";
+import { getOverview } from "@/lib/data";
+import { PACKS } from "@/lib/mock";
 import { cn, rupiah } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Kredit — Studio Klip" };
 
-export default function KreditPage() {
+export default async function KreditPage() {
+  const o = await getOverview();
   return (
     <div className="mx-auto max-w-6xl space-y-6">
+      <DbNotice live={o.live} error={o.error} />
       <div><h1 className="text-2xl font-bold">Kredit</h1><p className="text-sm text-muted-foreground">1 kredit = 1 menit video sumber. Tanpa langganan, kredit tidak hangus.</p></div>
 
       <Card>
-        <CardHeader><CardDescription>Saldo kamu</CardDescription><CardTitle className="text-4xl tabular-nums">{STATS.kredit} kredit</CardTitle></CardHeader>
-        <CardContent><Progress value={(STATS.kredit / 200) * 100} /><p className="mt-2 text-xs text-muted-foreground">dari paket terakhir (200 kredit)</p></CardContent>
+        <CardHeader><CardDescription>Saldo kamu</CardDescription><CardTitle className="text-4xl tabular-nums">{o.kredit} kredit</CardTitle></CardHeader>
+        <CardContent><Progress value={Math.min(100, (o.kredit / 200) * 100)} /><p className="mt-2 text-xs text-muted-foreground">dibanding paket 200 kredit</p></CardContent>
       </Card>
 
       <div className="grid gap-4 md:grid-cols-3">
@@ -42,7 +46,7 @@ export default function KreditPage() {
           <Table>
             <THead><TR><TH>Tanggal</TH><TH>Keterangan</TH><TH className="text-right">Kredit</TH></TR></THead>
             <TBody>
-              {RIWAYAT_KREDIT.map(r => (
+              {o.ledger.map(r => (
                 <TR key={r.tanggal + r.ket}>
                   <TD className="whitespace-nowrap text-muted-foreground">{r.tanggal}</TD><TD>{r.ket}</TD>
                   <TD className={cn("text-right tabular-nums", r.jumlah > 0 ? "text-success" : "")}>{r.jumlah > 0 ? "+" : ""}{r.jumlah}</TD>

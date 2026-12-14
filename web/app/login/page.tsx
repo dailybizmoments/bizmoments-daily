@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input, Label } from "@/components/ui/input";
 import { Logo } from "@/components/logo";
+import { hasSupabase } from "@/lib/supabase/config";
+import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = { title: "Masuk — Studio Klip" };
 
@@ -14,16 +15,11 @@ export default function LoginPage() {
         <div className="mb-6 flex justify-center"><Logo /></div>
         <Card>
           <CardHeader>
-            <CardTitle className="text-xl">Masuk</CardTitle>
-            <CardDescription>Login akan tersambung ke Supabase Auth. Untuk sekarang, lanjut ke dashboard contoh.</CardDescription>
+            <CardTitle className="text-xl">Masuk atau daftar</CardTitle>
+            <CardDescription>{hasSupabase ? "Akun baru mendapat 10 kredit awal." : "Mode demo: login belum aktif karena Supabase belum dikonfigurasi."}</CardDescription>
           </CardHeader>
           <CardContent>
-            <form className="space-y-4">
-              <div><Label htmlFor="email">Email</Label><Input id="email" type="email" placeholder="kamu@email.com" disabled /></div>
-              <div><Label htmlFor="pw">Kata sandi</Label><Input id="pw" type="password" disabled /></div>
-              <Button className="w-full" disabled>Masuk</Button>
-            </form>
-            <Button asChild variant="outline" className="mt-3 w-full"><Link href="/dashboard">Lihat dashboard contoh</Link></Button>
+            {hasSupabase ? <LoginForm /> : <Button asChild className="w-full"><Link href="/dashboard">Lihat dashboard demo</Link></Button>}
           </CardContent>
         </Card>
       </div>
