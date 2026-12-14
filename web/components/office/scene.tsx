@@ -129,7 +129,29 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady }: 
       redraw(); sp.position.set(z.c[0], 0.3, z.c[1] - z.size[1] / 2 + 0.4); scene.add(sp);
     });
     // Sekat kaca bergaris emas
-    glass(0.1, 6.5, -5.5, -7); glass(0.1, 6.5, 5.5, -7); glass(9, 0.1, -10, -3.75); glass(9, 0.1, 10, -3.75);
+    // Tembok per ruangan (potongan rumah boneka: sisi depan rendah / kaca agar isi ruangan tetap terlihat)
+    type Gap = [number, number]; // [tengah, lebar]
+    const wall = (x0: number, z0: number, x1: number, z1: number, h = 2.0, gaps: Gap[] = []) => {
+      const horiz = z0 === z1, a = horiz ? x0 : z0, b = horiz ? x1 : z1;
+      let segs: Gap[] = [[a, b]];
+      gaps.forEach(([c, w]) => { segs = segs.flatMap(([s0, s1]) => { const g0 = c - w / 2, g1 = c + w / 2; if (g1 <= s0 || g0 >= s1) return [[s0, s1] as Gap]; const r: Gap[] = []; if (g0 > s0) r.push([s0, g0]); if (g1 < s1) r.push([g1, s1]); return r; }); });
+      segs.forEach(([s0, s1]) => {
+        const len = s1 - s0, mid = (s0 + s1) / 2;
+        if (horiz) { box(len, h, 0.2, 0xe9dec7, mid, h / 2, z0); box(len + 0.04, 0.08, 0.28, 0xc9a24a, mid, h + 0.04, z0, { metalness: 0.5 }).castShadow = false; }
+        else { box(0.2, h, len, 0xe9dec7, x0, h / 2, mid); box(0.28, 0.08, len + 0.04, 0xc9a24a, x0, h + 0.04, mid, { metalness: 0.5 }).castShadow = false; }
+      });
+    };
+    // Pimpinan & Riset (pintu kaca di depan)
+    wall(-14.5, -10.25, -5.5, -10.25); wall(-14.5, -10.25, -14.5, -3.75); wall(-5.5, -10.25, -5.5, -3.75);
+    wall(5.5, -10.25, 14.5, -10.25); wall(5.5, -10.25, 5.5, -3.75); wall(14.5, -10.25, 14.5, -3.75);
+    glass(4.3, 0.1, -12.35, -3.75); glass(2.3, 0.1, -6.65, -3.75); glass(2.3, 0.1, 6.65, -3.75); glass(4.3, 0.1, 12.35, -3.75);
+    // Produksi & Tinjau (pintu di dinding samping ke koridor tengah)
+    wall(-16, -0.75, -2, -0.75); wall(-16, -0.75, -16, 5.75); wall(-2, -0.75, -2, 5.75, 2.0, [[4, 2.4]]); wall(-16, 5.75, -2, 5.75, 0.5);
+    wall(5.5, -0.75, 14.5, -0.75); wall(14.5, -0.75, 14.5, 5.75); wall(5.5, -0.75, 5.5, 5.75, 2.0, [[4, 2.4]]); wall(5.5, 5.75, 14.5, 5.75, 0.5);
+    // Kafe (terbuka di depan, pintu ke lobi di belakang)
+    wall(-4.9, -8.4, 4.9, -8.4, 2.0, [[0, 3]]); wall(-4.9, -8.4, -4.9, -1.9); wall(4.9, -8.4, 4.9, -1.9);
+    // Tayang & Distribusi (pintu masuk utama di depan, pintu ke koridor di belakang)
+    wall(-12, 7.5, 10, 7.5, 2.0, [[3, 3]]); wall(-12, 7.5, -12, 13.8);
 
     // Kafe / pantry (tengah)
     flat(9.4, 5.2, 0xc9a56f, 0, 0.07, -5.2);
@@ -187,7 +209,7 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady }: 
     const DOOR = new THREE.Vector3(0, 0, 13);
     const LOUNGE_PTS: [number, number][] = [[-2, -4.9], [-0.9, -4.9], [0.2, -4.9], [1.3, -4.9], [2.4, -4.9], [-3.1, -2.4], [3.3, -2.9], [17.9, 11.3], [16.5, 11.5]];
     const LOUNGE = AGENTS.map((_, i) => new THREE.Vector3(LOUNGE_PTS[i % LOUNGE_PTS.length][0], 0, LOUNGE_PTS[i % LOUNGE_PTS.length][1]));
-    type Actor = { g: THREE.Group; body: THREE.Mesh; head: THREE.Mesh; redraw: (...a: unknown[]) => void; bang: THREE.Sprite; status: string; wait: boolean; target: THREE.Vector3; placed: boolean; absent: boolean; idx: number; arms: THREE.Group[]; legs: THREE.Group[] };
+    type Actor = { g: THREE.Group; body: THREE.Mesh; head: THREE.Mesh; redraw: (...a: unknown[]) => void; bang: THREE.Sprite; status: string; wait: boolean; target: THREE.Vector3; placed: boolean; absent: boolean; idx: number; arms: THREE.Group[]; legs: THREE.Group[]; path: THREE.Vector3[] };
     const actors: Record<string, Actor> = {};
     const eyeM = new THREE.MeshBasicMaterial({ color: 0x111111 }); disposables.push(eyeM);
     AGENTS.forEach((a, i) => {
@@ -222,8 +244,36 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady }: 
       bang.redraw(); bang.sp.position.y = 3.7; bang.sp.visible = false;
       g.add(body, head, lab.sp, bang.sp);
       g.position.copy(DOOR); g.visible = false; scene.add(g);
-      actors[a.id] = { g, body, head, redraw: lab.redraw, bang: bang.sp, status: "", wait: false, target: DOOR.clone(), placed: false, absent: true, idx: i, arms, legs };
+      actors[a.id] = { g, body, head, redraw: lab.redraw, bang: bang.sp, status: "", wait: false, target: DOOR.clone(), placed: false, absent: true, idx: i, arms, legs, path: [] };
     });
+
+    // Jalur jalan lewat pintu (tidak menembus tembok)
+    const V = (x: number, z: number) => new THREE.Vector3(x, 0, z);
+    type Room = "tayang" | "deck" | "prod" | "tinjau" | "pim" | "riset" | "cafe" | "spine";
+    const roomOf = (x: number, z: number): Room => {
+      if (z > 7.5) return x > 10.6 ? "deck" : "tayang";
+      if (z < -3.75 && x < -5.5) return "pim";
+      if (z < -3.75 && x > 5.5) return "riset";
+      if (z < -1.9 && x > -4.9 && x < 4.9) return "cafe";
+      if (z > -0.75 && z < 5.75) { if (x < -2) return "prod"; if (x > 5.5) return "tinjau"; }
+      return "spine";
+    };
+    const routeOut = (r: Room, p: THREE.Vector3): THREE.Vector3[] => {
+      switch (r) {
+        case "prod": case "tinjau": return [V(p.x, 4), V(1.8, 4)];
+        case "pim": return [V(-9, -4.9), V(-9, -2.25), V(1.8, -2.25)];
+        case "riset": return [V(9, -4.9), V(9, -2.25), V(1.8, -2.25)];
+        case "cafe": return [V(1.8, -2.25)];
+        case "tayang": return [V(p.x, 12.2), V(3, 12.2), V(3, 6.6), V(1.8, 6.6)];
+        case "deck": return [V(11.5, 12.2), V(3, 12.2), V(3, 6.6), V(1.8, 6.6)];
+        default: return [V(1.8, Math.min(6.6, Math.max(-2.25, p.z)))];
+      }
+    };
+    const buildPath = (from: THREE.Vector3, to: THREE.Vector3) => {
+      const rf = roomOf(from.x, from.z), rt = roomOf(to.x, to.z);
+      if (rf === rt && rf !== "spine") return [to.clone()];
+      return [...routeOut(rf, from), ...routeOut(rt, to).reverse(), to.clone()];
+    };
 
     let selectedId: string | null = null;
     let focus: { target: THREE.Vector3; cam: THREE.Vector3 } | null = null;
@@ -234,7 +284,9 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady }: 
           const A = actors[a.id], status = st[a.id] ?? "Belum masuk", wait = waitSet.has(a.id);
           if (A.status !== status || A.wait !== wait) { A.status = status; A.wait = wait; A.redraw(a.name, status, wait); A.bang.visible = wait; }
           A.absent = ABSENT.includes(status);
-          A.target = A.absent ? DOOR : status === "Istirahat" ? LOUNGE[A.idx] : seat[a.id];
+          const nt = A.absent ? DOOR : status === "Istirahat" ? LOUNGE[A.idx] : seat[a.id];
+          if (A.placed && nt.distanceToSquared(A.target) > 0.01) A.path = buildPath(A.g.position, nt);
+          A.target = nt;
           if (!A.placed) { A.g.position.copy(A.target); A.placed = true; A.g.visible = !A.absent; }
           if (!A.absent) A.g.visible = true;
         });
@@ -279,13 +331,16 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady }: 
     const frame = () => {
       const t0 = performance.now(), dt = Math.min((t0 - last) / 1000, 0.1); last = t0; elapsed += dt; anim.forEach(f => f(elapsed));
       Object.entries(actors).forEach(([id, A]) => {
-        const d = A.target.clone().sub(A.g.position); d.y = 0;
+        const goal = A.path[0] ?? A.target;
+        const d = goal.clone().sub(A.g.position); d.y = 0;
         const dist = d.length();
         if (dist > 0.05) {
           d.normalize(); A.g.position.addScaledVector(d, Math.min(dist, 3.4 * dt));
           A.g.rotation.y = Math.atan2(d.x, d.z);
           A.body.position.y = 0.72 + Math.abs(Math.sin(elapsed * 11)) * 0.1;
           const sw = Math.sin(elapsed * 11) * 0.7; A.legs[0].rotation.x = sw; A.legs[1].rotation.x = -sw; A.arms[0].rotation.x = -sw; A.arms[1].rotation.x = sw;
+        } else if (A.path.length) {
+          A.path.shift();
         } else {
           A.body.position.y = 0.72 + Math.sin(elapsed * 2 + A.idx) * 0.015;
           A.legs.forEach(l => { l.rotation.x = 0; });
