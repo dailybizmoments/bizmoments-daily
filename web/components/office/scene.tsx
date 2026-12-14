@@ -8,7 +8,8 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { AGENTS } from "@/lib/agents";
 
 type Api = { apply: (state: Record<string, string>, waiting: Set<string>) => void; select: (id: string | null) => void; setTime: (now: number, mood: "auto" | "day" | "night") => void };
-type Props = { state: Record<string, string>; waiting: Set<string>; selected: string | null; now: number; onPick: (id: string | null) => void; onReady?: (ok: boolean) => void; quality?: "auto" | "lite" | "high"; mood?: "auto" | "day" | "night" };
+
+type Props = { state: Record<string, string>; waiting: Set<string>; selected: string | null; now: number; onPick: (id: string | null) => void; onReady?: (ok: boolean) => void; quality?: "auto" | "lite" | "high"; mood?: "auto" | "day" | "night"; speed?: number; onChat?: (who: string, text: string) => void };
 
 const ABSENT = ["Belum masuk", "Sudah pulang"];
 const DESKS: Record<string, [number, number]> = {
@@ -111,7 +112,9 @@ function textSprite(draw: (g: CanvasRenderingContext2D, w: number, h: number, ..
   return { sp, redraw };
 }
 
-export function OfficeScene({ state, waiting, selected, now, onPick, onReady, quality: qmode = "auto", mood = "auto" }: Props) {
+export function OfficeScene({ state, waiting, selected, now, onPick, onReady, quality: qmode = "auto", mood = "auto", speed = 1, onChat }: Props) {
+  const speedRef = useRef(speed); useEffect(() => { speedRef.current = speed; }, [speed]);
+  const chatRef = useRef(onChat); useEffect(() => { chatRef.current = onChat; }, [onChat]);
   const host = useRef<HTMLDivElement>(null);
   const api = useRef<Api | null>(null);
   const pickRef = useRef(onPick);
@@ -458,17 +461,10 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady, qu
     for (let x = -54; x <= 54; x += 18) streetLamp(x, 31.2, 0);
     [-22, -4, 14, 28].forEach(z => streetLamp(-45, z, 0)); [-20, 0, 20].forEach(z => streetLamp(32, z, 0));
 
-    // Mobil parkir
-    const car = (x: number, z: number, rotY: number, color: number) => furn(x, z, rotY, add => {
-      add(1.8, 0.7, 4.0, color, 0, 0.55, 0); add(1.6, 0.55, 2.1, 0xcfe0ec, 0, 1.15, -0.1, { roughness: 0.2 });
-      [-0.85, 0.85].forEach(sx => [-1.3, 1.3].forEach(sz => add(0.25, 0.6, 0.6, 0x1a1a1f, sx, 0.3, sz)));
-      add(0.3, 0.12, 0.05, 0xfff2b0, -0.6, 0.6, 2.01, { emissive: 0xfff2b0, emissiveIntensity: 0.3 }); add(0.3, 0.12, 0.05, 0xfff2b0, 0.6, 0.6, 2.01, { emissive: 0xfff2b0, emissiveIntensity: 0.3 });
-    });
-    [-13.5, -10.5, -7.5, 1.5, 7.5, 10.5].forEach((x, i) => car(x + 0, 24.5, i % 2 ? 0 : Math.PI, COL[i % COL.length]));
-
     // Perumahan (di barat kawasan)
     const HOUSE_COL = [0xf0e2c8, 0xe8d0b0, 0xd8e4ea, 0xf2d6d0, 0xdfe8cf, 0xf5ecd2];
     const ROOF_COL = [0xb5523a, 0x7a5a4a, 0x56606a, 0xa04030];
+    const houses: { inner: [number, number]; front: [number, number]; spot: [number, number]; side: [number, number] }[] = [];
     const house = (x: number, z: number, rot: number, i: number) => furn(x, z, rot, (add, g) => {
       add(5.4, 2.8, 4.6, HOUSE_COL[i % HOUSE_COL.length], 0, 1.4 - 0.5, 0);
       const rg = new THREE.ConeGeometry(3.9, 1.9, 4); disposables.push(rg); const roof = new THREE.Mesh(rg, mat(ROOF_COL[i % ROOF_COL.length])); roof.rotation.y = Math.PI / 4; roof.scale.set(1.0, 1, 0.88); roof.position.y = 2.8 - 0.5 + 0.95; roof.castShadow = false; g.add(roof);
@@ -480,7 +476,7 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady, qu
       add(7.6, 0.5, 0.08, 0xf2efe6, 0, -0.2, 3.75); add(0.08, 0.5, 7.4, 0xf2efe6, -3.8, -0.2, 0.2); add(0.08, 0.5, 7.4, 0xf2efe6, 3.8, -0.2, 0.2); // pagar putih
       if (i % 2 === 0) { add(2.4, 0.1, 4.2, 0x9a9ea4, 3.4, -0.43, 1); }
     });
-    [-20, -11, -2, 7, 16, 25].forEach((z, i) => { house(-42, z, -Math.PI / 2, i); house(-53.5, z + 2, Math.PI / 2, i + 3); tree(-39.4, z - 3.2, 0.9); tree(-56.8, z + 4.6, 1); bush(-44.4, z + 2.8, 0.9); bush(-51.2, z + 5, 0.9); });
+    [-20, -11, -2, 7, 16, 25].forEach((z, i) => { house(-42, z, -Math.PI / 2, i); house(-53.5, z + 2, Math.PI / 2, i + 3); houses.push({ inner: [-44.3, z], front: [-45.5, z], spot: [-46.8, z - 1.5], side: [-45.5, z - 1.5] }, { inner: [-51.2, z + 2], front: [-50.3, z + 2], spot: [-49.2, z + 1], side: [-50.3, z + 1] }); tree(-39.4, z - 3.2, 0.9); tree(-56.8, z + 4.6, 1); bush(-44.4, z + 2.8, 0.9); bush(-51.2, z + 5, 0.9); });
     [-58, -56].forEach(x => [-28, -10, 8, 26].forEach(z => tree(x - 2, z, 1.15)));
 
     // Pohon pembatas
@@ -520,7 +516,7 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady, qu
       });
       anim.push(t => { g.position.x = ((((t * speed + offset) % 130) + 130) % 130 - 65) * dir; });
     };
-    drive(0xc0392b, true, 38, 4.5, 10, 1); drive(0x2e86c1, false, 38, 6.5, 70, 1); drive(0xf1c40f, false, 34, 5.5, 40, -1); drive(0x27ae60, true, 34, 3.8, 100, -1);
+    drive(0xc0392b, true, 34, 4.5, 10, 1); drive(0x2e86c1, false, 34, 6.5, 70, 1); drive(0xf1c40f, false, 38, 5.5, 40, -1); drive(0x27ae60, true, 38, 3.8, 100, -1);
     drive(0x8e44ad, false, 36, 0, 0, 1);
     [[46.5, 24], [52, 24]].forEach(([cx, cz]) => {
       for (let k = 0; k < 5; k++) {
@@ -533,7 +529,8 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady, qu
     const DOOR = new THREE.Vector3(0, 0, 13);
     const LOUNGE_PTS: [number, number][] = [[14.9, -10.5], [16.4, -10.5], [17.1, -7.4], [18.6, -7.4], [14.9, -4.3], [16.4, -4.3], [0.2, -4.9], [1.3, -4.9], [2.4, -4.9]];
     const LOUNGE = AGENTS.map((_, i) => new THREE.Vector3(LOUNGE_PTS[i % LOUNGE_PTS.length][0], 0, LOUNGE_PTS[i % LOUNGE_PTS.length][1]));
-    type Actor = { g: THREE.Group; body: THREE.Mesh; head: THREE.Mesh; redraw: (...a: unknown[]) => void; bang: THREE.Sprite; status: string; wait: boolean; target: THREE.Vector3; placed: boolean; absent: boolean; idx: number; arms: THREE.Group[]; legs: THREE.Group[]; path: THREE.Vector3[] };
+    type Actor = { g: THREE.Group; body: THREE.Mesh; head: THREE.Mesh; redraw: (...a: unknown[]) => void; bang: THREE.Sprite; status: string; wait: boolean; target: THREE.Vector3; placed: boolean; absent: boolean; idx: number; arms: THREE.Group[]; legs: THREE.Group[]; path: THREE.Vector3[]; phase: "home" | "busy" | "office"; script: Step[]; car: THREE.Group; stall: number; hs: (typeof houses)[number]; say: (t: string) => void; bt: number; bsp: THREE.Sprite };
+    type Step = { k: "walk" | "drive"; pts: THREE.Vector3[] } | { k: "hide" } | { k: "show"; p: THREE.Vector3 } | { k: "say"; t: string } | { k: "arrive" } | { k: "home" };
     const actors: Record<string, Actor> = {};
     // Manusia 3D semi-realistis: tiap bagian digabung per mesh (vertex color) supaya ringan
     type Look = { f: boolean; skin: number; hair: "short" | "long" | "bun" | "curly" | "bald" | "gray" | "hijab" | "bob"; hairC: number; glasses?: boolean; beard?: boolean; suit?: boolean; bottom: number; skirt?: boolean; top?: number };
@@ -626,9 +623,27 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady, qu
       lab.sp.position.y = 2.75;
       const bang = textSprite((gx, w, h) => { gx.fillStyle = "#ff6a3d"; gx.beginPath(); gx.arc(w / 2, h / 2, w / 2 - 4, 0, 7); gx.fill(); gx.fillStyle = "#fff"; gx.font = "800 70px system-ui,sans-serif"; gx.textAlign = "center"; gx.textBaseline = "middle"; gx.fillText("!", w / 2, h / 2 + 3); }, 100, 100, 0.7);
       bang.redraw(); bang.sp.position.y = 3.7; bang.sp.visible = false;
-      g.add(body, head, lab.sp, bang.sp);
+      const bub = textSprite((gx, w, h, ...r) => {
+        const txt = String(r[0] ?? ""); gx.font = "600 34px system-ui,sans-serif";
+        const words = txt.split(" "), lines: string[] = []; let cur = "";
+        words.forEach(wd => { if (gx.measureText(cur + " " + wd).width > w - 64 && cur) { lines.push(cur); cur = wd; } else cur = cur ? cur + " " + wd : wd; }); lines.push(cur);
+        gx.fillStyle = "#ffffff"; gx.strokeStyle = "#1c232b"; gx.lineWidth = 5; gx.beginPath(); gx.roundRect(8, 8, w - 16, h - 40, 28); gx.fill(); gx.stroke();
+        gx.beginPath(); gx.moveTo(w / 2 - 14, h - 33); gx.lineTo(w / 2, h - 6); gx.lineTo(w / 2 + 14, h - 33); gx.fillStyle = "#fff"; gx.fill();
+        gx.fillStyle = "#1c232b"; gx.textAlign = "center"; gx.textBaseline = "middle";
+        const lh = 40, y0 = (h - 32) / 2 - ((lines.length - 1) * lh) / 2; lines.slice(0, 3).forEach((ln, k) => gx.fillText(ln, w / 2, y0 + k * lh));
+      }, 440, 170, 3.6);
+      bub.sp.position.y = 4.35; bub.sp.visible = false; bub.sp.renderOrder = 20; (bub.sp.material as THREE.SpriteMaterial).depthTest = false;
+      g.add(body, head, lab.sp, bang.sp, bub.sp);
+      const stallX = [1.5, 4.5, 7.5, 10.5, 13.5, -1.5, -4.5, -7.5, -10.5][i % 9], hs = houses[(i * 5 + 1) % houses.length];
+      const carG = furn(0, 0, 0, add => {
+        const cc = parseInt(a.color.replace("#", ""), 16);
+        add(1.8, 0.7, 4.0, cc, 0, 0.55, 0); add(1.6, 0.55, 2.1, 0xcfe0ec, 0, 1.15, -0.1, { roughness: 0.2 });
+        [-0.85, 0.85].forEach(sx => [-1.3, 1.3].forEach(sz => add(0.25, 0.6, 0.6, 0x1a1a1f, sx, 0.3, sz)));
+        [-0.6, 0.6].forEach(sx => add(0.3, 0.12, 0.05, 0xfff2b0, sx, 0.6, 2.01, { emissive: 0xfff2b0, emissiveIntensity: 0.3 }));
+      });
       g.position.copy(DOOR); g.visible = false; scene.add(g);
-      actors[a.id] = { g, body, head, redraw: lab.redraw, bang: bang.sp, status: "", wait: false, target: DOOR.clone(), placed: false, absent: true, idx: i, arms, legs, path: [] };
+      actors[a.id] = { g, body, head, redraw: lab.redraw, bang: bang.sp, status: "", wait: false, target: DOOR.clone(), placed: false, absent: false, idx: i, arms, legs, path: [], phase: "home", script: [], car: carG, stall: stallX, hs, bt: 0, bsp: bub.sp,
+        say: (t: string) => { bub.redraw(t); bub.sp.visible = true; (bub.sp.material as THREE.SpriteMaterial).opacity = 1; actors[a.id].bt = 4.2 + t.length * 0.03; chatRef.current?.(a.name, t); } };
     });
 
     // Jalur jalan lewat pintu (tidak menembus tembok)
@@ -676,19 +691,133 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady, qu
     let selectedId: string | null = null;
     let focus: { target: THREE.Vector3; cam: THREE.Vector3 } | null = null;
 
+    // ===== Siklus harian: rumah <-> kantor, dan percakapan =====
+    let lastSt: Record<string, string> = {}, lastWait = new Set<string>(), curNow = 510, lastNow: number | null = null;
+    const applyLast = () => {
+      AGENTS.forEach(a => {
+        const A = actors[a.id], raw = lastSt[a.id] ?? "Belum masuk", wait = lastWait.has(a.id);
+        const status = ABSENT.includes(raw) ? (A.phase === "office" ? "Istirahat" : A.phase === "busy" ? "Di perjalanan" : "Di rumah") : raw;
+        if (A.status !== status || A.wait !== wait) { A.status = status; A.wait = wait; A.redraw(a.name, status, wait); A.bang.visible = wait && A.phase === "office"; }
+        const nt = status === "Istirahat" ? LOUNGE[A.idx] : seat[a.id] ?? LOUNGE[A.idx];
+        if (A.phase === "office" && A.placed && nt.distanceToSquared(A.target) > 0.01) A.path = buildPath(A.g.position, nt);
+        A.target = nt;
+      });
+    };
+    const P = (x: number, z: number) => new THREE.Vector3(x, 0, z);
+    const SZ = 25.2;
+    const carOut = (A: Actor) => {
+      const { spot } = A.hs, east = spot[0] > -48, xs = A.stall;
+      const r = [P(xs, 27.9), P(0, 27.9), P(0, 38), P(-49.2, 38)];
+      if (east) r.push(P(-49.2, spot[1] + 4), P(-46.8, spot[1] + 1.5), P(-46.8, spot[1])); else r.push(P(-49.2, spot[1]));
+      return r;
+    };
+    const carBack = (A: Actor) => {
+      const { spot } = A.hs, east = spot[0] > -48, xs = A.stall;
+      return [...(east ? [] : [P(-46.8, spot[1] + 2)]), P(-46.8, 34), P(0, 34), P(0, 27.9), P(xs, 27.9), P(xs, SZ)];
+    };
+    const parkHome = (A: Actor) => { A.car.position.set(A.hs.spot[0], 0, A.hs.spot[1]); A.car.rotation.y = 0; };
+    const parkWork = (A: Actor) => { A.car.position.set(A.stall, 0, SZ); A.car.rotation.y = Math.PI; };
+    const snap = (A: Actor, want: "home" | "office") => {
+      A.script = []; A.path = []; A.phase = want; A.placed = true;
+      applyLast();
+      if (want === "home") { A.g.visible = false; parkHome(A); } else { A.g.position.copy(A.target); A.g.visible = true; parkWork(A); }
+    };
+    const goWork = (A: Actor) => {
+      A.phase = "busy"; applyLast(); const h = A.hs;
+      A.script = [
+        { k: "show", p: P(h.inner[0], h.inner[1]) }, { k: "say", t: "Berangkat dulu ya, dah!" },
+        { k: "walk", pts: [P(h.front[0], h.front[1]), P(h.side[0], h.side[1])] }, { k: "hide" },
+        { k: "drive", pts: carBack(A) },
+        { k: "show", p: P(A.stall, 21.9) }, { k: "walk", pts: [P(A.stall, 21.3), P(0, 21.3), P(0, 13)] }, { k: "arrive" },
+      ];
+    };
+    const goHome = (A: Actor) => {
+      A.phase = "busy"; applyLast(); const h = A.hs;
+      A.script = [
+        { k: "say", t: "Sudah selesai, saya pulang duluan!" },
+        { k: "walk", pts: [...buildPath(A.g.position, P(0, 13)), P(0, 21.3), P(A.stall, 21.3)] }, { k: "hide" },
+        { k: "drive", pts: carOut(A) },
+        { k: "show", p: P(h.side[0], h.side[1]) }, { k: "walk", pts: [P(h.front[0], h.front[1]), P(h.inner[0], h.inner[1])] }, { k: "say", t: "Sampai rumah. Capek, tapi puas!" }, { k: "hide" }, { k: "home" },
+      ];
+    };
+    const DEP = (i: number) => 372 + i * 5, LEAVE = (i: number) => 1085 + i * 4;
+    const evaluate = (jump: boolean) => {
+      AGENTS.forEach(a => {
+        const A = actors[a.id], want = curNow >= DEP(A.idx) && curNow < LEAVE(A.idx) ? "office" : "home";
+        if (jump || !A.placed) snap(A, want);
+        else if (A.phase === "home" && want === "office") goWork(A);
+        else if (A.phase === "office" && want === "home") goHome(A);
+      });
+    };
+    const swing = (A: Actor, on: boolean) => {
+      if (on) {
+        A.body.position.y = 0.72 + Math.abs(Math.sin(elapsed * 11)) * 0.1;
+        const sw = Math.sin(elapsed * 11) * 0.7; A.legs[0].rotation.x = sw; A.legs[1].rotation.x = -sw; A.arms[0].rotation.x = -sw * 0.8; A.arms[1].rotation.x = sw * 0.8; A.arms.forEach(m => { (m.userData.elbow as THREE.Group).rotation.x = -0.35; });
+      } else { A.body.position.y = 0.72; A.legs.forEach(l => { l.rotation.x = 0; }); A.arms.forEach(m => { m.rotation.x = 0; (m.userData.elbow as THREE.Group).rotation.x = -0.2; }); }
+    };
+    const runScript = (A: Actor, dt: number) => {
+      for (let guard = 0; guard < 6 && A.script.length; guard++) {
+        const st = A.script[0];
+        if (st.k === "hide") { A.g.visible = false; A.script.shift(); continue; }
+        if (st.k === "show") { A.g.position.copy(st.p); A.g.visible = true; A.script.shift(); continue; }
+        if (st.k === "say") { A.say(st.t); A.script.shift(); continue; }
+        if (st.k === "home") { A.phase = "home"; A.script.shift(); applyLast(); continue; }
+        if (st.k === "arrive") { A.phase = "office"; A.script.shift(); applyLast(); A.path = buildPath(A.g.position, A.target); A.say("Pagi! Siap kerja hari ini."); return; }
+        const goal = st.pts[0]; if (!goal) { A.script.shift(); continue; }
+        if (st.k === "walk") {
+          const d = goal.clone().sub(A.g.position); d.y = 0; const dist = d.length();
+          if (dist < 0.06) { st.pts.shift(); continue; }
+          d.normalize(); A.g.position.addScaledVector(d, Math.min(dist, 3.4 * dt)); A.g.rotation.y = Math.atan2(d.x, d.z); swing(A, true); return;
+        }
+        // drive
+        const c = A.car, d = goal.clone().sub(c.position); d.y = 0; const dist = d.length();
+        if (dist < 0.15) { st.pts.shift(); continue; }
+        d.normalize(); c.position.addScaledVector(d, Math.min(dist, 15 * dt));
+        const want = Math.atan2(d.x, d.z); const dy = ((want - c.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI; c.rotation.y += dy * Math.min(1, dt * 7);
+        return;
+      }
+      swing(A, false);
+    };
+    // Percakapan
+    const WORK: [string, string][] = [
+      ["{b}, brief klip hari ini sudah masuk?", "Sudah, tinggal saya pecah jadi tiga hook."],
+      ["Render batch pertama sudah jalan, ya.", "Mantap, nanti saya cek kualitas subtitlenya."],
+      ["Hook yang ini kurang kuat nggak sih?", "Coba potong 3 detik pertama, langsung ke inti."],
+      ["{b}, jadwal posting jam berapa?", "Jam 7 malam, pas waktu ramai."],
+      ["Tolong QA klip nomor 4 ya.", "Siap, audionya agak pecah, saya perbaiki."],
+      ["Ada yang butuh persetujuan saya?", "Dua klip menunggu keputusan, {b}."],
+      ["Tren minggu ini lagi naik di konten podcast.", "Oke, kita ambil momen lucunya saja."],
+    ];
+    const CASUAL: [string, string][] = [
+      ["Kopinya enak banget hari ini.", "Iya, tambah satu lagi ah."],
+      ["{b}, makan siang apa nih?", "Nasi goreng kantin kayaknya."],
+      ["Semalam nonton apa?", "Serial baru, bikin begadang!"],
+      ["Macet nggak tadi pagi?", "Lancar, untung berangkat pagi."],
+    ];
+    const SOLO = ["Hmm, sedikit lagi selesai...", "Kopi dulu, baru lanjut.", "Deadline mepet, semangat!", "Klip ini bakal viral nih."];
+    const queue: { at: number; A: Actor; t: string }[] = [];
+    let chatT = 3, reT = 0;
+    const talk = () => {
+      const here = Object.values(actors).filter(A => A.phase === "office" && A.g.visible && !A.script.length);
+      if (!here.length) return;
+      const a = here[Math.floor(Math.random() * here.length)];
+      const near = here.filter(o => o !== a && roomOf(o.g.position.x, o.g.position.z) === roomOf(a.g.position.x, a.g.position.z) && o.g.position.distanceTo(a.g.position) < 9);
+      if (!near.length) { if (Math.random() < 0.5) queue.push({ at: elapsed, A: a, t: SOLO[Math.floor(Math.random() * SOLO.length)] }); return; }
+      const b = near[Math.floor(Math.random() * near.length)];
+      const both = a.status === "Istirahat" && b.status === "Istirahat", set = both ? CASUAL : WORK, pr = set[Math.floor(Math.random() * set.length)];
+      const nm = (A: Actor) => AGENTS[A.idx].name.split(" ")[0];
+      queue.push({ at: elapsed, A: a, t: pr[0].replace("{b}", nm(b)) }, { at: elapsed + 2.8, A: b, t: pr[1].replace("{b}", nm(a)) });
+      [a, b].forEach((X, k) => { const o = k ? a : b; X.g.rotation.y = Math.atan2(o.g.position.x - X.g.position.x, o.g.position.z - X.g.position.z); });
+    };
+    const chatTick = (dt: number) => {
+      reT += dt; if (reT > 1) { reT = 0; evaluate(false); }
+      chatT -= dt; if (chatT <= 0) { chatT = 4.5 + Math.random() * 3.5; talk(); }
+      for (let k = queue.length - 1; k >= 0; k--) if (queue[k].at <= elapsed) { const q = queue.splice(k, 1)[0]; if (q.A.phase === "office" && q.A.g.visible) q.A.say(q.t); }
+      Object.values(actors).forEach(A => { if (A.bt > 0) { A.bt -= dt; (A.bsp.material as THREE.SpriteMaterial).opacity = Math.min(1, A.bt / 0.6); if (A.bt <= 0) A.bsp.visible = false; } });
+    };
+
     api.current = {
-      apply(st, waitSet) {
-        AGENTS.forEach(a => {
-          const A = actors[a.id], status = st[a.id] ?? "Belum masuk", wait = waitSet.has(a.id);
-          if (A.status !== status || A.wait !== wait) { A.status = status; A.wait = wait; A.redraw(a.name, status, wait); A.bang.visible = wait; }
-          A.absent = ABSENT.includes(status);
-          const nt = A.absent ? DOOR : status === "Istirahat" ? LOUNGE[A.idx] : seat[a.id];
-          if (A.placed && nt.distanceToSquared(A.target) > 0.01) A.path = buildPath(A.g.position, nt);
-          A.target = nt;
-          if (!A.placed) { A.g.position.copy(A.target); A.placed = true; A.g.visible = !A.absent; }
-          if (!A.absent) A.g.visible = true;
-        });
-      },
+      apply(st, waitSet) { lastSt = st; lastWait = waitSet; applyLast(); },
       select(id) {
         selectedId = id;
         if (id) {
@@ -697,7 +826,8 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady, qu
         } else focus = null;
       },
       setTime(now, mood) {
-        const t = Math.min(Math.max((now - 510) / (1080 - 510), 0), 1), sday = Math.sin(Math.PI * t);
+        const jump = lastNow === null || now < lastNow || now - lastNow > 45; lastNow = now; curNow = now; evaluate(jump);
+        const t = Math.min(Math.max((now - 360) / (1140 - 360), 0), 1), sday = Math.sin(Math.PI * t);
         const d = mood === "night" ? 0 : mood === "day" ? 1 : sday;
         const night = mood === "night" ? 1 : mood === "day" ? 0 : Math.min(1, Math.max(0, 1 - sday / 0.45));
         sun.intensity = 0.15 + 1.55 * d; hemi.intensity = 0.3 + 0.85 * d; warm.intensity = 0.55 * night;
@@ -743,7 +873,9 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady, qu
       if (lite && performance.now() - last < 30) { raf = requestAnimationFrame(frame); return; }
       const t0 = performance.now(), dt = Math.min((t0 - last) / 1000, 0.1); last = t0; elapsed += dt; anim.forEach(f => f(elapsed));
       if (++frames > 90 && document.visibilityState === "visible") { acc += dt; cnt++; if (cnt >= 60) { if (acc / cnt > 0.03 && quality < 2) degrade(); acc = 0; cnt = 0; } }
+      chatTick(dt);
       Object.entries(actors).forEach(([id, A]) => {
+        if (A.phase !== "office") { runScript(A, dt * Math.min(Math.max(speedRef.current, 1), 6)); A.head.position.y = A.body.position.y + 0.83; return; }
         const goal = A.path[0] ?? A.target;
         const d = goal.clone().sub(A.g.position); d.y = 0;
         const dist = d.length();
@@ -760,7 +892,6 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady, qu
           const work = !A.absent && A.status !== "Istirahat";
           A.arms[0].rotation.x = work ? -0.65 + Math.sin(elapsed * 14 + A.idx) * 0.08 : 0; A.arms[1].rotation.x = work ? -0.65 + Math.cos(elapsed * 13 + A.idx) * 0.08 : 0; A.arms.forEach(m => { (m.userData.elbow as THREE.Group).rotation.x = work ? -1.05 : -0.2; });
           A.g.rotation.y = !A.absent && A.status !== "Istirahat" ? Math.PI : 0;
-          if (A.absent) A.g.visible = false;
         }
         A.head.position.y = A.body.position.y + 0.83;
         if (A.bang.visible) A.bang.position.y = 3.7 + Math.sin(elapsed * 5) * 0.12;

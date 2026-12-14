@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Bell, Moon, Sun, SunMoon, Pause, Play, RotateCcw, ScrollText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { OfficeScene } from "@/components/office/scene";
@@ -11,10 +11,14 @@ import { useStored } from "@/lib/use-stored";
 import { cn } from "@/lib/utils";
 
 const NO_DEC: Decisions = {};
+const CLK_START = 360, CLK_END = 1260;
 const glass = "pointer-events-auto rounded-xl border bg-card/95 shadow-xl ";
 
 export function OfficeGame({ live, anon = false }: { live: boolean; anon?: boolean }) {
   const [now, setNow] = useState(DAY_START);
+  const nowRef = useRef(DAY_START); useEffect(() => { nowRef.current = now; }, [now]);
+  const [chat, setChat] = useState<{ t: number; who: string; text: string }[]>([]);
+  const onChat = useCallback((who: string, text: string) => setChat(c => [...c.slice(-5), { t: nowRef.current, who, text }]), []);
   const [playing, setPlaying] = useState(true);
   const [speed, setSpeed] = useState(1);
   const [dec, setDec] = useStored<Decisions>("kantor.decisions", NO_DEC);
@@ -25,23 +29,23 @@ export function OfficeGame({ live, anon = false }: { live: boolean; anon?: boole
   const [q, setQ] = useStored<"auto" | "lite" | "high">("kantor.kualitas", "auto");
 
   const sim = useMemo(() => computeSim(dec, now), [dec, now]);
-  const phase = now < DAY_START + 30 ? "Persiapan" : now < DAY_END ? "Jam kerja" : "Selesai";
+  const phase = now < DAY_START ? "Berangkat kerja" : now < DAY_END ? "Jam kerja" : "Pulang";
 
   useEffect(() => {
     if (!playing) return;
-    const id = setInterval(() => setNow(n => (n >= DAY_END + 30 ? DAY_START : Math.min(n + 5, DAY_END + 30))), 800 / speed);
+    const id = setInterval(() => setNow(n => (n >= CLK_END ? CLK_START : Math.min(n + 5, CLK_END))), 800 / speed);
     return () => clearInterval(id);
   }, [playing, speed]);
   const running = playing;
 
   const decide = (id: string, d: "Disetujui" | "Revisi" | "Ditolak") => setDec({ ...dec, [id]: { d, t: now } });
   const toggle = () => setPlaying(!running);
-  const reset = () => { setDec(NO_DEC); setNow(DAY_START); setPlaying(false); setSelected(null); };
+  const reset = () => { setDec(NO_DEC); setNow(CLK_START); setPlaying(false); setSelected(null); };
   const agent = selected ? agentById(selected) : undefined;
 
   return (
     <div className="fixed inset-0 overflow-hidden bg-[#0c1116]">
-      <OfficeScene key={q} quality={q} mood={mood} state={sim.state} waiting={sim.waiting} selected={selected} now={now} onPick={setSelected} onReady={setGl} />
+      <OfficeScene key={q} quality={q} mood={mood} state={sim.state} waiting={sim.waiting} selected={selected} now={now} speed={speed} onChat={onChat} onPick={setSelected} onReady={setGl} />
 
       {gl === false && (
         <div className="absolute inset-0 z-20 grid place-items-center bg-background p-6 text-center">
@@ -58,7 +62,7 @@ export function OfficeGame({ live, anon = false }: { live: boolean; anon?: boole
             <span className="hidden text-xs text-muted-foreground sm:inline">{phase}</span>
             <Button variant="secondary" size="icon" className="size-8" onClick={toggle} aria-label={running ? "Jeda" : "Putar"}>{running ? <Pause /> : <Play />}</Button>
             <Button variant="secondary" size="sm" onClick={() => setSpeed(speed === 1 ? 2 : speed === 2 ? 4 : 1)}>{speed}×</Button>
-            <input type="range" min={DAY_START} max={DAY_END} step={5} value={now} onChange={e => setNow(+e.target.value)} aria-label="Waktu simulasi" className="w-28 accent-primary sm:w-44" />
+            <input type="range" min={CLK_START} max={CLK_END} step={5} value={now} onChange={e => setNow(+e.target.value)} aria-label="Waktu simulasi" className="w-28 accent-primary sm:w-44" />
             <Button variant="ghost" size="icon" className="size-8" onClick={reset} aria-label="Reset"><RotateCcw /></Button>
           </div>
 
@@ -94,6 +98,11 @@ export function OfficeGame({ live, anon = false }: { live: boolean; anon?: boole
         </div>
 
         <div className="flex-1" />
+        {chat.length > 0 && (
+          <div className="pointer-events-none absolute bottom-14 right-3 hidden w-72 flex-col gap-1 sm:flex">
+            {chat.slice(-5).map((c, i) => <p key={i} className="rounded-lg bg-background/80 px-2.5 py-1 text-xs shadow"><span className="mr-1.5 tabular-nums text-muted-foreground">{fmtTime(c.t)}</span><b>{c.who.split(" ")[0]}:</b> {c.text}</p>)}
+          </div>
+        )}
 
         {/* Bawah: panel agen + petunjuk */}
         <div className="flex items-end justify-between gap-3">
