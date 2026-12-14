@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Coins, FolderOpen, LayoutDashboard, Plus } from "lucide-react";
+import { Building2, Coins, FolderOpen, LayoutDashboard, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Logo } from "@/components/logo";
 import { SignOutButton } from "@/components/sign-out-button";
 
 const NAV = [
   { href: "/dashboard", label: "Ringkasan", icon: LayoutDashboard },
+  { href: "/dashboard/kantor", label: "Kantor", icon: Building2 },
   { href: "/dashboard/proyek", label: "Proyek", icon: FolderOpen },
   { href: "/dashboard/klip-baru", label: "Klip baru", icon: Plus },
   { href: "/dashboard/kredit", label: "Kredit", icon: Coins },

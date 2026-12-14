@@ -1,9 +1,10 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { SUPABASE_KEY, SUPABASE_URL } from "@/lib/supabase/config";
+import { SUPABASE_KEY, SUPABASE_URL, hasSupabase } from "@/lib/supabase/config";
 
 // Menyegarkan sesi login Supabase di setiap permintaan ke halaman yang dilindungi.
 export async function proxy(request: NextRequest) {
+  if (!hasSupabase) return NextResponse.next(); // mode demo (pengembangan lokal)
   const url = SUPABASE_URL, key = SUPABASE_KEY;
   let response = NextResponse.next({ request });
   const supabase = createServerClient(url, key, {

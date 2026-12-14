@@ -9,7 +9,8 @@ Dua titik cek Owner: **sebelum produksi** dan **sebelum tayang**. Agen tidak mem
 
 ## Website Studio Klip (`web/`)
 Aplikasi Next.js 16 + TypeScript + Tailwind v4 + komponen bergaya shadcn/ui (`web/components/ui`), AI lewat Vercel AI SDK (Claude).
-- Halaman: landing (`/`), login/daftar (`/login`), dashboard (`/dashboard`, `/dashboard/proyek`, `/dashboard/klip-baru`, `/dashboard/kredit`).
+- Halaman: landing (`/`), login/daftar (`/login`), dashboard (`/dashboard`, `/dashboard/kantor`, `/dashboard/proyek`, `/dashboard/klip-baru`, `/dashboard/kredit`).
+- **Kantor** (`/dashboard/kantor`): simulasi 9 agen (jam, slider, denah, antrean keputusan Owner, panel Mendesak), alur dengan 2 titik cek, ruang perintah (menjalankan agen lewat Claude, `POST /api/agen`; prompt agen dibaca di server), daftar akun, kartu karyawan, dan jabatan cadangan. Data simulasi adalah contoh.
 - **Mode demo** (tanpa variabel Supabase): data contoh, dan `/api/momen` dijaga `APP_ACCESS_KEY`.
 - **Mode live** (variabel Supabase terisi): login Supabase Auth, halaman `/dashboard/*` hanya untuk pengguna masuk (dialihkan di `proxy.ts`), proyek dan kredit dibaca dari database, dan `/api/momen` memakai sesi login serta memotong 1 kredit per pencarian yang berhasil. Akun baru mendapat 10 kredit.
 - Pembayaran, unggah video, dan worker FFmpeg belum ada. Menambah kredit dari pembelian nanti dilakukan di server (service role), tidak dari browser.

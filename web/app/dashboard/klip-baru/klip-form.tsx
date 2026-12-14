@@ -39,6 +39,7 @@ export function KlipForm({ live }: { live: boolean }) {
       const reader = res.body.getReader(), dec = new TextDecoder();
       let teks = "";
       for (;;) { const { done, value } = await reader.read(); if (done) break; teks += dec.decode(value, { stream: true }); setHasil(teks); }
+      if (!teks.trim()) setCatatan("AI tidak menghasilkan jawaban. Periksa kunci API dan saldo Anthropic di server.");
       if (live && teks.trim()) {
         const { error } = await createClient().from("projects").insert({ judul: judul.trim() || "Tanpa judul", sumber: "Transkrip", jumlah_klip: jumlah, status: "Siap ditinjau", hasil: teks });
         setCatatan(error ? "Hasil belum tersimpan: " + error.message : "Tersimpan ke Proyek.");
