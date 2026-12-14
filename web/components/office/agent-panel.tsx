@@ -35,7 +35,7 @@ export function AgentPanel({ agent, status, pending, now, live, anon = false, on
   }
 
   return (
-    <section className="pointer-events-auto flex max-h-[62vh] w-full flex-col overflow-hidden rounded-xl border bg-card/90 shadow-2xl backdrop-blur sm:w-[380px]" aria-label={`Panel ${agent.name}`}>
+    <section className="pointer-events-auto flex max-h-[62vh] w-full flex-col overflow-hidden rounded-xl border bg-card/95 shadow-2xl sm:w-[380px]" aria-label={`Panel ${agent.name}`}>
       <header className="flex items-start gap-3 border-b p-3">
         <span className="grid size-10 shrink-0 place-items-center rounded-full font-bold text-white" style={{ background: agent.color }}>{agent.initial}</span>
         <div className="min-w-0 flex-1">

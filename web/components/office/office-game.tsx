@@ -11,7 +11,7 @@ import { useStored } from "@/lib/use-stored";
 import { cn } from "@/lib/utils";
 
 const NO_DEC: Decisions = {};
-const glass = "pointer-events-auto rounded-xl border bg-card/80 shadow-xl backdrop-blur";
+const glass = "pointer-events-auto rounded-xl border bg-card/95 shadow-xl ";
 
 export function OfficeGame({ live, anon = false }: { live: boolean; anon?: boolean }) {
   const [now, setNow] = useState(DAY_START);

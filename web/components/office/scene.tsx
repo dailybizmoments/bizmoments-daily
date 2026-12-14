@@ -58,8 +58,8 @@ const marbleTex = () => canvasTex(512, 512, g => {
 }, 9, 7);
 const grassTex = () => canvasTex(256, 256, g => {
   g.fillStyle = "#4f9a3a"; g.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 9000; i++) { const l = 28 + Math.random() * 22; g.fillStyle = `hsla(${88 + Math.random() * 30},${45 + Math.random() * 25}%,${l}%,0.55)`; g.fillRect(Math.random() * 256, Math.random() * 256, 1.5, 3 + Math.random() * 3); }
-}, 24, 20);
+  for (let i = 0; i < 260; i++) { const l = 38 + Math.random() * 10; g.fillStyle = `hsla(${95 + Math.random() * 15},${45 + Math.random() * 10}%,${l}%,0.18)`; g.beginPath(); g.arc(Math.random() * 256, Math.random() * 256, 10 + Math.random() * 22, 0, 7); g.fill(); }
+}, 6, 5);
 
 function faceTex(f: boolean, hairC: number, irisC: number, beard: boolean) {
   const W = 512, hex = (c: number) => "#" + c.toString(16).padStart(6, "0");
@@ -135,7 +135,7 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady, qu
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x0b1230);
     scene.fog = new THREE.Fog(0x0b1230, 70, 130);
-    const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 200);
+    const camera = new THREE.PerspectiveCamera(45, 1, 1, 260);
     const narrow = el.clientWidth < 820;
     camera.position.set(1, narrow ? 46 : 27, narrow ? 48 : 31);
     const controls = new OrbitControls(camera, renderer.domElement);
@@ -194,7 +194,7 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady, qu
     box(66.3, 0.1, 54.3, 0x3f7d2e, 0, -0.66, 1.5).castShadow = false;
     // jalan setapak batu dari pintu masuk
     for (let i = 0; i < 6; i++) box(2.6, 0.08, 1.5, i % 2 ? 0xcfc8b6 : 0xbdb6a4, 0, -0.46, 14.6 + i * 1.8).castShadow = false;
-    box(3.2, 0.2, 0.8, 0xcfc8b6, 0, -0.3, 14.2); box(3.6, 0.1, 0.6, 0xbdb6a4, 0, -0.25, 14.0);
+    box(3.2, 0.2, 0.8, 0xcfc8b6, 0, -0.3, 14.2); box(3.6, 0.1, 0.6, 0xbdb6a4, 0, -0.27, 14.0);
     // Dekor lahan memakai InstancedMesh agar ringan (puluhan pohon = beberapa draw call saja)
     type Inst = { m: THREE.Matrix4; c: THREE.Color };
     const trunks: Inst[] = [], leaves: Inst[] = [], blooms: Inst[] = [];
