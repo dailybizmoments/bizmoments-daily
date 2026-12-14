@@ -18,6 +18,9 @@ const ZONES: Record<string, { c: [number, number]; size: [number, number]; color
   Produksi: { c: [-9, 2.5], size: [14, 6.5], color: 0xc9a56f },
   "Tinjau & QA": { c: [10, 2.5], size: [9, 6.5], color: 0xd3c6a8 },
   "Tayang & Distribusi": { c: [-1, 10.5], size: [22, 6], color: 0xcfc3a6 },
+  "Ruang Meeting": { c: [15.2, 10.65], size: [8.8, 6.3], color: 0x9a8a72 },
+  Kantin: { c: [17.3, -3.4], size: [5.4, 18.7], color: 0xd9b98a },
+  "Kantin Timur": { c: [-16.2, 10.6], size: [7.6, 6.2], color: 0xd9b98a },
 };
 
 const lerpColor = (a: number, b: number, t: number) => new THREE.Color(a).lerp(new THREE.Color(b), t);
@@ -101,10 +104,6 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady }: 
         const bk = box(0.5, 0.55, 0.07, 0x3b2a1f, x + Math.cos(a) * 1.28, 0.8, z + Math.sin(a) * 1.28); bk.rotation.y = th;
       });
     };
-    const lounger = (x: number, z: number) => {
-      box(0.75, 0.16, 1.9, 0xf4f1ea, x, 0.4, z); const bk = box(0.75, 0.12, 0.8, 0xf4f1ea, x, 0.75, z - 1.1); bk.rotation.x = -0.9;
-      box(0.06, 0.4, 1.7, 0xa8a8a8, x - 0.33, 0.2, z); box(0.06, 0.4, 1.7, 0xa8a8a8, x + 0.33, 0.2, z);
-    };
 
     // Slab gedung melayang, lantai marmer, dinding
     box(41, 1, 29.4, 0x3b2d22, 0, -0.55, 0.7); box(41.4, 0.1, 29.8, 0xc9a24a, 0, -0.11, 0.7, { metalness: 0.6, roughness: 0.4 }).castShadow = false;
@@ -165,20 +164,6 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady }: 
     roundTable(-3.1, -3.6); roundTable(0.4, -3.2); roundTable(3.3, -4.2);
     plant(-4.4, -7.4, 1.1); plant(4.5, -2.7);
 
-    // Dek kolam renang
-    box(9, 0.16, 7.6, 0xa87a4a, 15.5, 0.08, 10.2); [-3.5, -2.5, -1.5, -0.5, 0.5, 1.5, 2.5, 3.5].forEach(i => flat(9, 0.03, 0x8e6438, 15.5, 0.17, 10.2 + i)); 
-    box(5.8, 0.22, 4.2, 0xf1eee6, 15.2, 0.2, 9.4); // bibir kolam
-    const wc = document.createElement("canvas"); wc.width = wc.height = 256; const wg = wc.getContext("2d")!;
-    wg.fillStyle = "#1ea7e0"; wg.fillRect(0, 0, 256, 256); wg.strokeStyle = "rgba(255,255,255,.55)"; wg.lineWidth = 2;
-    for (let k = 0; k < 26; k++) { wg.beginPath(); const cx = Math.random() * 256, cy = Math.random() * 256; wg.ellipse(cx, cy, 14 + Math.random() * 18, 8 + Math.random() * 10, Math.random() * 3, 0, 7); wg.stroke(); }
-    const poolTex = new THREE.CanvasTexture(wc); poolTex.wrapS = poolTex.wrapT = THREE.RepeatWrapping; poolTex.repeat.set(2, 1.4); poolTex.colorSpace = THREE.SRGBColorSpace; disposables.push(poolTex);
-    const pg = new THREE.PlaneGeometry(5.2, 3.6); disposables.push(pg);
-    const pool = new THREE.Mesh(pg, mat(0xffffff, { map: poolTex, emissive: 0x0a6ea0, emissiveIntensity: 0.45, roughness: 0.15 })); pool.rotation.x = -Math.PI / 2; pool.position.set(15.2, 0.32, 9.4); scene.add(pool);
-    anim.push(t => { poolTex.offset.set(t * 0.02, t * 0.012); });
-    lounger(18.6, 12.3); lounger(17.2, 12.5); plant(11.6, 6.9, 1.2); plant(19.2, 7.3, 1.3);
-    box(0.08, 0.1, 9, 0x8a6a40, 11, 0.2, 10.2); for (let i = 0; i < 12; i++) { const bx = 11.2 + i * 0.75; sph(0.07, 0xffd98a, bx, 1.5 + Math.sin(i) * 0.05, 13.8, 1, { emissive: 0xffc860, emissiveIntensity: 1.5 }); }
-    [11.2, 15.5, 19.8].forEach(x => box(0.1, 1.6, 0.1, 0xc9a24a, x, 0.8, 13.8, { metalness: 0.6 }));
-
     // Studio: ring light + kamera
     cyl(0.04, 0.04, 1.6, 0x222, -2.6, 0.8, 4.4); cyl(0.04, 0.04, 1.2, 0x222, -3.2, 0.6, 4.4);
     { const tg = new THREE.TorusGeometry(0.42, 0.06, 10, 28); disposables.push(tg); const ring = new THREE.Mesh(tg, mat(0xffffff, { emissive: 0xffffff, emissiveIntensity: 1.2 })); ring.position.set(-2.6, 1.8, 4.4); scene.add(ring); }
@@ -187,7 +172,7 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady }: 
     // Rak & tanaman ruangan
     box(3, 2, 0.4, 0x5a3c26, -10, 1, -9.8); [0.5, 1.1, 1.7].forEach((y, r) => [-1.1, -0.35, 0.4, 1.1].forEach((x, c) => box(0.5, 0.35, 0.25, [0x2a4a6a, 0x8a3b2a, 0xcfc5ae, 0x4a6a3a][(r + c) % 4], -10 + x, y, -9.7)));
     box(3.2, 1.8, 0.1, 0xf5f2ea, 10, 1.5, -10.1); box(3.3, 1.9, 0.08, 0x8a8a8a, 10, 1.5, -10.15);
-    [[-19, -13], [19, -13], [-7.2, -11.6], [7.2, -11.6], [-17.8, 5], [-5.4, 5.2], [5.2, 5.4], [-19, 12], [13, -3.3], [-13.5, -3.3]].forEach(([x, z]) => plant(x, z, 1 + ((x + z) % 3) * 0.08));
+    [[-19, -13], [19, -13], [-7.2, -11.6], [7.2, -11.6], [-17.8, 5.2], [-5.4, 5.2], [5.2, 5.4], [13, -3.3], [-13.5, -3.3]].forEach(([x, z]) => plant(x, z, 1 + ((x + z) % 3) * 0.08));
 
     // ===== Furnitur ruangan =====
     type AddBox = (w: number, h: number, d: number, color: THREE.ColorRepresentation, x: number, y: number, z: number, o?: THREE.MeshStandardMaterialParameters) => THREE.Mesh;
@@ -231,10 +216,6 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady }: 
       });
     };
     const beanbag = (x: number, z: number, c: number) => { sph(0.55, c, x, 0.4, z, 0.7); sph(0.3, c, x + 0.05, 0.75, z - 0.25, 0.8); };
-    const umbrella = (x: number, z: number, c: number) => {
-      cyl(0.04, 0.04, 2.4, 0xdddddd, x, 1.2, z);
-      const cg = new THREE.ConeGeometry(1.5, 0.55, 16); disposables.push(cg); const m = new THREE.Mesh(cg, mat(c, { side: THREE.DoubleSide })); m.position.set(x, 2.5, z); m.castShadow = true; scene.add(m);
-    };
 
     // Lobi: sofa tunggu + karpet
     rug(0, -9.9, 3.2, 1.8, 0x7a5a3e, 0xc9a24a);
@@ -275,8 +256,49 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady }: 
     sph(0.35, 0xdff4ff, 0.2, 1.3, -6.9, 0.8, { transparent: true, opacity: 0.35 }); cyl(0.38, 0.38, 0.06, 0xf0e6d2, 0.2, 1.14, -6.9);
     painting(0, 1.5, -8.28, 0, 1.6, 0.9, 0x2a3a2a, 0xe8c36a, 0x8a3b2a);
 
-    // Dek kolam: payung & meja samping
-    umbrella(17.9, 12.4, 0xf4d03f); box(0.5, 0.5, 0.5, 0xf1eee6, 19.4, 0.25, 12.3); cyl(0.07, 0.07, 0.2, 0xff7a3d, 19.4, 0.6, 12.3);
+    // Ruang meeting (bekas kolam): tembok kaca, meja panjang, layar
+    flat(8.8, 6.3, 0x9a8a72, 15.2, 0.07, 10.65);
+    wall(10.8, 7.5, 19.6, 7.5); wall(19.6, 7.5, 19.6, 13.8); wall(10.8, 7.5, 10.8, 13.8, 2.0, [[12.2, 2.4]]);
+    glass(8.8, 0.1, 15.2, 13.8);
+    rug(15.2, 10.4, 7.2, 3.6, 0x3b4a5a, 0xc9a24a);
+    furn(15.2, 10.4, 0, add => {
+      add(5.4, 0.1, 1.7, 0x4a3426, 0, 0.95, 0); add(5.3, 0.04, 1.6, 0x5a4232, 0, 1.0, 0);
+      [-2.4, 2.4].forEach(x => add(0.2, 0.95, 1.4, 0x23272d, x, 0.47, 0));
+      [-2, -0.7, 0.7, 2].forEach(x => { add(0.4, 0.02, 0.28, 0x22262b, x, 1.03, -0.45); add(0.4, 0.02, 0.28, 0x22262b, x, 1.03, 0.45); add(0.12, 0.12, 0.12, 0xf5f5f5, x + 0.3, 1.08, 0); });
+      [-2, -0.7, 0.7, 2].forEach(x => [-1.35, 1.35].forEach(z => { add(0.6, 0.1, 0.6, 0x1a1d22, x, 0.55, z); add(0.6, 0.7, 0.1, 0x1a1d22, x, 0.95, z + (z < 0 ? -0.28 : 0.28)); }));
+      add(0.6, 0.1, 0.6, 0x1a1d22, -3.3, 0.55, 0); add(0.6, 0.1, 0.6, 0x1a1d22, 3.3, 0.55, 0);
+    });
+    wallTV(15.2, 1.7, 7.62, 0, 3.4, 1.6, 0x1f6fc8); clock(12.2, 2.5, 7.65); clock(18.2, 2.5, 7.65);
+    box(0.1, 1.6, 3, 0xf5f2ea, 19.5, 1.5, 10.4); box(0.08, 1.7, 3.1, 0x8a8a8a, 19.54, 1.5, 10.4);
+    floorLamp(11.6, 8.0); floorLamp(19.0, 13.2);
+
+    // Kantin timur (jajan kantin sisi kanan)
+    flat(5.4, 18.7, 0xd9b98a, 17.3, 0.075, -3.4); wall(20, -14, 20, 7.5, 2.4);
+    [-10.5, -6.5, -2.5, 1.5].forEach((z, i) => {
+      const c = [0xc9503a, 0x2f8a5a, 0xd9a02a, 0x3a6aa8][i], name = ["NASI", "BAKSO", "KOPI", "JAJANAN"][i];
+      furn(19.55, z, -Math.PI / 2, add => {
+        add(2.8, 1.1, 0.8, 0x5a3c26, 0, 0.55, 0); add(2.9, 0.08, 0.95, 0xf0e6d2, 0, 1.12, 0);
+        add(0.1, 1.2, 0.1, 0x3a2a1e, -1.3, 1.9, 0.38); add(0.1, 1.2, 0.1, 0x3a2a1e, 1.3, 1.9, 0.38); add(3.1, 0.12, 1.4, c, 0, 2.5, 0.1);
+        add(0.5, 0.3, 0.4, 0xdddddd, -0.8, 1.31, 0.05, { metalness: 0.4 }); add(0.35, 0.2, 0.35, 0xf5f5f5, 0.4, 1.26, 0); add(0.5, 0.3, 0.4, 0xb98a4a, 1.0, 1.31, 0);
+      });
+      const { sp, redraw } = textSprite((g, w, h) => { g.fillStyle = "#fff"; g.font = "800 70px system-ui,sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(name, w / 2, h / 2); }, 360, 100, 1.6);
+      redraw(); sp.position.set(18.9, 2.95, z); scene.add(sp);
+    });
+    [-10.5, -7.4, -4.3, -1.2, 1.9].forEach(z => [15.65, 17.85].forEach(x => furn(x, z, 0, add => {
+      add(0.9, 0.08, 2.4, 0xb98a5a, 0, 0.78, 0); add(0.08, 0.78, 2.2, 0x3a2a1e, -0.3, 0.39, 0); add(0.08, 0.78, 2.2, 0x3a2a1e, 0.3, 0.39, 0);
+      [-0.75, 0.75].forEach(dx => { add(0.4, 0.07, 2.2, 0x7a5a3a, dx, 0.48, 0); add(0.06, 0.48, 2.0, 0x3a2a1e, dx, 0.24, 0); });
+      add(0.3, 0.05, 0.3, 0xffffff, 0, 0.84, -0.7); add(0.3, 0.05, 0.3, 0xffffff, 0, 0.84, 0.7);
+    })));
+    [[4.4, 0x2a6ac8], [5.4, 0xc83a2a]].forEach(([z, c]) => furn(19.3, z, -Math.PI / 2, add => { add(1.0, 2.0, 0.8, 0x2a2f38, 0, 1, 0); add(0.8, 1.3, 0.05, c as number, 0, 1.2, 0.42, { emissive: c as number, emissiveIntensity: 0.7 }); }));
+    plant(15, 5.4, 1.1); plant(19, -13, 1.2);
+
+    // Kantin barat (pojok kiri bawah)
+    flat(7.6, 6.2, 0xd9b98a, -16.2, 0.075, 10.6);
+    roundTable(-17.8, 9.2); roundTable(-14.4, 9.2); roundTable(-17.8, 12.2); roundTable(-14.4, 12.2);
+    [[-12.5, 8.6], [-12.5, 9.9]].forEach(([x, z]) => furn(x, z, Math.PI / 2, add => { add(1.0, 2.0, 0.8, 0x2a2f38, 0, 1, 0); add(0.8, 1.3, 0.05, 0xe8a43a, 0, 1.2, 0.42, { emissive: 0xe8a43a, emissiveIntensity: 0.7 }); }));
+    // Kantin kiri (konter kopi sepanjang dinding)
+    flat(3.6, 12, 0xd9b98a, -18.2, 0.075, -6.7); furn(-19.3, -6.7, Math.PI / 2, add => { add(8, 1.05, 0.9, 0x3b2a1f, 0, 0.52, 0); add(8.2, 0.08, 1.1, 0xf0e6d2, 0, 1.08, 0); [-3, -1.5, 0, 1.5, 3].forEach(x => { add(0.5, 0.35, 0.4, 0x222222, x, 1.28, 0); add(0.25, 0.2, 0.25, 0xffffff, x + 0.5, 1.2, 0.1); }); });
+    [-9.5, -8, -6.5, -5, -3.5].forEach(z => stool(-18.3, z)); roundTable(-17.2, -1.0);
 
     // Meja kerja
     const seat: Record<string, THREE.Vector3> = {};
@@ -296,7 +318,7 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady }: 
 
     // Karakter
     const DOOR = new THREE.Vector3(0, 0, 13);
-    const LOUNGE_PTS: [number, number][] = [[-2, -4.9], [-0.9, -4.9], [0.2, -4.9], [1.3, -4.9], [2.4, -4.9], [-3.1, -2.4], [3.3, -2.9], [17.9, 11.3], [16.5, 11.5]];
+    const LOUNGE_PTS: [number, number][] = [[14.9, -10.5], [16.4, -10.5], [17.1, -7.4], [18.6, -7.4], [14.9, -4.3], [16.4, -4.3], [0.2, -4.9], [1.3, -4.9], [2.4, -4.9]];
     const LOUNGE = AGENTS.map((_, i) => new THREE.Vector3(LOUNGE_PTS[i % LOUNGE_PTS.length][0], 0, LOUNGE_PTS[i % LOUNGE_PTS.length][1]));
     type Actor = { g: THREE.Group; body: THREE.Mesh; head: THREE.Mesh; redraw: (...a: unknown[]) => void; bang: THREE.Sprite; status: string; wait: boolean; target: THREE.Vector3; placed: boolean; absent: boolean; idx: number; arms: THREE.Group[]; legs: THREE.Group[]; path: THREE.Vector3[] };
     const actors: Record<string, Actor> = {};
@@ -338,9 +360,10 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady }: 
 
     // Jalur jalan lewat pintu (tidak menembus tembok)
     const V = (x: number, z: number) => new THREE.Vector3(x, 0, z);
-    type Room = "tayang" | "deck" | "prod" | "tinjau" | "pim" | "riset" | "cafe" | "spine";
+    type Room = "tayang" | "deck" | "kantin" | "prod" | "tinjau" | "pim" | "riset" | "cafe" | "spine";
     const roomOf = (x: number, z: number): Room => {
       if (z > 7.5) return x > 10.6 ? "deck" : "tayang";
+      if (x > 14.6 && z < 6.2) return "kantin";
       if (z < -3.75 && x < -5.5) return "pim";
       if (z < -3.75 && x > 5.5) return "riset";
       if (z < -1.9 && x > -4.9 && x < 4.9) return "cafe";
@@ -353,6 +376,7 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady }: 
         case "pim": return [V(-9, -4.9), V(-9, -2.25), V(1.8, -2.25)];
         case "riset": return [V(9, -4.9), V(9, -2.25), V(1.8, -2.25)];
         case "cafe": return [V(1.8, -2.25)];
+        case "kantin": return [V(17, 6.6), V(1.8, 6.6)];
         case "tayang": return [V(p.x, 12.2), V(3, 12.2), V(3, 6.6), V(1.8, 6.6)];
         case "deck": return [V(11.5, 12.2), V(3, 12.2), V(3, 6.6), V(1.8, 6.6)];
         default: return [V(1.8, Math.min(6.6, Math.max(-2.25, p.z)))];
