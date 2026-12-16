@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Bell, Clock, Moon, Sun, SunMoon, Pause, Play, RotateCcw, ScrollText } from "lucide-react";
+import { Bell, Clock, LayoutDashboard, Moon, Sun, SunMoon, Pause, Play, RotateCcw, ScrollText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { OfficeScene } from "@/components/office/scene";
 import { AgentPanel } from "@/components/office/agent-panel";
@@ -18,7 +18,7 @@ const wibMinutes = () => {
 };
 const glass = "pointer-events-auto rounded-xl border bg-card/95 shadow-xl ";
 
-export function OfficeGame({ live, anon = false }: { live: boolean; anon?: boolean }) {
+export function OfficeGame({ live, anon = false, initialAgent }: { live: boolean; anon?: boolean; initialAgent?: string }) {
   const [now, setNow] = useState(DAY_START);
   const nowRef = useRef(DAY_START); useEffect(() => { nowRef.current = now; }, [now]);
   const [chat, setChat] = useState<{ t: number; who: string; text: string }[]>([]);
@@ -27,7 +27,7 @@ export function OfficeGame({ live, anon = false }: { live: boolean; anon?: boole
   const [realtime, setRealtime] = useState(true); // true = ikut jam nyata (WIB)
   const [speed, setSpeed] = useState(1);
   const [dec, setDec] = useStored<Decisions>("kantor.decisions", NO_DEC);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(initialAgent && agentById(initialAgent) ? initialAgent : null);
   const [showLog, setShowLog] = useState(false);
   const [gl, setGl] = useState<boolean | null>(null);
   const [mood, setMood] = useStored<"auto" | "day" | "night">("kantor.cahaya", "auto");
@@ -72,6 +72,7 @@ export function OfficeGame({ live, anon = false }: { live: boolean; anon?: boole
             <span className="text-2xl font-bold tabular-nums">{fmtTime(now)}</span>
             <span className="hidden text-xs text-muted-foreground sm:inline">{phase}</span>
             <Button variant="secondary" size="icon" className="size-8" onClick={toggle} aria-label={running ? "Jeda" : "Putar"}>{running ? <Pause /> : <Play />}</Button>
+            <a href="/dashboard" className="pointer-events-auto inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-muted px-3 text-sm font-medium text-foreground hover:bg-muted/70" aria-label="Buka dashboard"><LayoutDashboard className="size-4" />Dashboard{sim.pending.length > 0 && <span className="rounded-full bg-primary px-1.5 text-xs text-primary-foreground">{sim.pending.length}</span>}</a>
             <Button variant="secondary" size="sm" onClick={() => { setRealtime(false); setPlaying(true); setSpeed(speed === 1 ? 2 : speed === 2 ? 4 : 1); }}>{speed}×</Button>
             <Button variant={realtime ? "default" : "secondary"} size="sm" onClick={() => setRealtime(!realtime)} aria-label="Jam nyata"><Clock />{realtime ? "Jam nyata WIB" : "Simulasi"}</Button>
             <input type="range" min={CLK_START} max={CLK_END} step={5} value={now} onChange={e => { setRealtime(false); setNow(+e.target.value); }} aria-label="Waktu simulasi" className="w-28 accent-primary sm:w-44" />

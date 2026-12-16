@@ -26,7 +26,9 @@ const P0: CSSProperties = { margin: 0 };
 
 type Job = { id: string; name: string; who: string; n: number; done: number; stage: number; due: string };
 
-export function DashboardMenu() {
+const NO_JOBS: Job[] = [];
+
+export function DashboardMenu({ anon = false }: { anon?: boolean }) {
   const [ms, setMs] = useState(0);
   const [f, setF] = useState(5);
   const [mode, setMode] = useState("auto");
@@ -34,7 +36,7 @@ export function DashboardMenu() {
   const [count, setCount] = useState(4);
   const [msg, setMsg] = useState("");
   const [jobId, setJobId] = useState("");
-  const [added, setAdded] = useState<Job[]>([]);
+  const [added, setAdded] = useStored<Job[]>("kantor.pekerjaan", NO_JOBS);
   const [dec, setDec] = useStored<Decisions>("kantor.decisions", NO_DEC);
 
   useEffect(() => {
@@ -74,7 +76,7 @@ export function DashboardMenu() {
 
   function make() {
     if (!/^https?:\/\/\S+\.\S+/.test(link)) { setMsg("Tempel link video dulu, diawali https://"); return; }
-    setAdded(a => a.concat({ id: "baru-" + Date.now(), name: "Video baru", who: "Belum ada petugas", n: count, done: 0, stage: 0, due: "baru dicatat" }));
+    setAdded(added.concat({ id: "baru-" + Date.now(), name: "Video baru", who: "Belum ada petugas", n: count, done: 0, stage: 0, due: "baru dicatat" }));
     setLink(""); setMsg("Video dicatat di tahap Brief. Beri bahannya ke karyawan di kantor 3D agar dikerjakan.");
   }
 
@@ -86,6 +88,10 @@ export function DashboardMenu() {
         <h1 style={{ margin: 0, fontFamily: OVP, fontWeight: 900, fontSize: "clamp(32px, 3.4vw, 48px)", lineHeight: 1.05, letterSpacing: "-0.02em" }}>Mau ke lantai mana?</h1>
         <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "12px 20px" }}>
           <p style={{ ...P0, fontSize: 16, fontWeight: 500 }}><span style={{ fontVariantNumeric: "tabular-nums", fontWeight: 600 }}>{ms ? p2(h) + "." + p2(mnt) : "--.--"}</span> WIB, kerja {auto}</p>
+          <nav aria-label="Situs" style={{ display: "flex", gap: 8 }}>
+            <a href="/kantor" style={{ minHeight: 44, padding: "0 14px", display: "flex", alignItems: "center", borderRadius: 22, background: "var(--panel)", fontSize: 14, fontWeight: 600, textDecoration: "none" }}>Kantor 3D</a>
+            {anon && <a href="/login" style={{ minHeight: 44, padding: "0 14px", display: "flex", alignItems: "center", borderRadius: 22, background: "#FFC53D", color: "#14213A", fontSize: 14, fontWeight: 600, textDecoration: "none" }}>Masuk</a>}
+          </nav>
           <div role="group" aria-label="Waktu cahaya" style={{ display: "flex", padding: 3, borderRadius: 24, background: "var(--panel)" }}>
             {[["auto", "Otomatis"], ["pagi", "Pagi"], ["siang", "Siang"], ["sore", "Sore"], ["malam", "Malam"]].map(([k, label]) => (
               <button key={k} type="button" className="seg" aria-pressed={mode === k} onClick={() => setMode(k)} style={{ minHeight: 44, padding: "0 clamp(9px, 1vw, 14px)", border: 0, borderRadius: 22, backgroundColor: mode === k ? String(t.text) : "transparent", color: mode === k ? String(t.panel) : String(t.text), fontSize: 14, fontWeight: 500 }}>{label}</button>
@@ -178,7 +184,7 @@ export function DashboardMenu() {
             <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "flex", flexDirection: "column", maxHeight: 360, overflowY: "auto" }}>
               {AGENTS.map(a => {
                 const s = sim.state[a.id]; const st = s === "Sudah pulang" || s === "Belum masuk" ? "Bekerja" : s;
-                return <li key={a.id} style={{ display: "flex", flexDirection: "column", padding: "12px 0", borderBottom: "1px solid var(--line)" }}><span style={{ fontWeight: 600 }}>{a.name} <span style={{ fontWeight: 400, color: "var(--soft)" }}>· {a.role}</span></span><span style={{ color: "var(--soft)" }}>{st}</span></li>;
+                return <li key={a.id} style={{ borderBottom: "1px solid var(--line)" }}><a href={"/kantor?agen=" + a.id} style={{ display: "flex", flexDirection: "column", padding: "12px 0", textDecoration: "none" }} aria-label={"Beri tugas ke " + a.name}><span style={{ fontWeight: 600 }}>{a.name} <span style={{ fontWeight: 400, color: "var(--soft)" }}>· {a.role}</span></span><span style={{ color: "var(--soft)" }}>{st} · beri tugas</span></a></li>;
               })}
             </ul>
             <a className="main" href="/kantor" style={{ ...MAIN, marginTop: "auto" }}>Beri tugas di kantor</a>
@@ -202,7 +208,7 @@ export function DashboardMenu() {
                 </li>); })}
             </ol>
             {job.stage === 1 && <button type="button" className="main" onClick={() => go(3)} style={{ ...MAIN, marginTop: "auto" }}>Beri keputusan</button>}
-            {job.stage === 0 && <a className="main" href="/kantor" style={{ ...MAIN, marginTop: "auto" }}>Beri bahan di kantor</a>}
+            {job.stage === 0 && <a className="main" href="/kantor?agen=bayu" style={{ ...MAIN, marginTop: "auto" }}>Beri bahan di kantor</a>}
           </> : <><h2 style={H2}>Pekerjaan</h2><p style={P0}>Belum ada pekerjaan berjalan.</p></>)}
         </section>
       </main>
