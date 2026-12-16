@@ -1,0 +1,15 @@
+.sk button,.sk a,.sk input{font-family:inherit}
+.sk button,.sk a{cursor:pointer}
+.sk :focus-visible{outline:3px solid #2F7BFF;outline-offset:2px}
+.sk a{color:inherit}.sk a:hover{color:inherit}
+.sk .fl{--r:var(--room);--o:var(--obj);--o2:var(--obj2);--a:var(--red);--b:var(--teal);background:var(--slab);color:var(--text);transition:background .25s}
+.sk .fl:hover{background:var(--hover)}
+.sk .fl[aria-pressed="true"]{--r:#FFDF94;--o:#1B2A48;--o2:#B98A35;--a:#D4492A;--b:#1C7285;background:#FFC53D;color:#14213A}
+.sk .fl .rm{background:var(--r);transition:background .25s}
+.sk .fl .o{fill:var(--o)}.sk .fl .p{fill:var(--o2)}.sk .fl .a{fill:var(--a)}.sk .fl .b{fill:var(--b)}.sk .fl .w{fill:var(--r)}.sk .fl .s{stroke:var(--o);fill:none;stroke-width:3}
+.sk .seg[aria-pressed="true"]{background:var(--text);color:var(--sky)}
+.sk .main:hover{background:#FFD36B}.sk .alt:hover{background:var(--hover)}
+.sk .van:hover svg{transform:translateY(-3px)}.sk .van svg{transition:transform .2s}
+.sk .cl{animation:skdr 80s ease-in-out infinite alternate}@keyframes skdr{to{transform:translateX(120px)}}
+@media (max-width:900px){.sk .disc{display:none}}
+@media (prefers-reduced-motion:reduce){.sk *{transition:none!important;animation:none!important}}
