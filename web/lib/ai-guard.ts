@@ -28,3 +28,18 @@ export async function charge(sb: Sb | null, keterangan: string) {
   if (!sb) return;
   try { await sb.rpc("pakai_kredit", { p_jumlah: BIAYA, p_ket: keterangan }); } catch { /* dicatat di log server */ }
 }
+
+// Hanya autentikasi (tanpa kunci Claude / kredit): dipakai jalur "Claude Pro otomatis" yang memicu tugas terjadwal.
+// Wajib login (Supabase) atau kunci akses (mode demo) supaya orang asing tidak bisa menghabiskan jatah Pro pemilik.
+export async function guardAkses(req: Request): Promise<{ res: Response } | { ok: true }> {
+  if (!hasSupabase) {
+    const access = process.env.APP_ACCESS_KEY;
+    if (!access) return { res: apiErr("Server belum dikonfigurasi (APP_ACCESS_KEY).", 503) };
+    if (req.headers.get("x-access-key") !== access) return { res: apiErr("Kunci akses salah.", 401) };
+    return { ok: true };
+  }
+  const sb = await createClient();
+  const { data } = await sb.auth.getUser();
+  if (!data.user) return { res: apiErr("Silakan masuk dulu.", 401) };
+  return { ok: true };
+}

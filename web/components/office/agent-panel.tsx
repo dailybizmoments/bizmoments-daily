@@ -20,9 +20,28 @@ export function AgentPanel({ agent, status, pending, now, live, anon = false, on
   const [out, setOut] = useState("");
   const [note, setNote] = useState("");
   const [loading, setLoading] = useState(false);
-  const [mode, setMode] = useState<"pro" | "api">("pro");
+  const [mode, setMode] = useState<"pro" | "oto" | "api">("oto");
   const [hasil, setHasil] = useStored<string>(`kantor.hasil.${agent.id}`, "");
   const [salin, setSalin] = useState("");
+
+  // Mode otomatis: picu tugas terjadwal Claude Pro lewat server, lalu ambil hasilnya dari GitHub.
+  async function kirimOto() {
+    if (!input.trim()) { setNote("Tulis tugas atau tempel bahannya dulu."); return; }
+    setLoading(true); setNote(""); setOut("");
+    try {
+      const res = await fetch("/api/pro/kirim", { method: "POST", headers: { "Content-Type": "application/json", "x-access-key": kunci }, body: JSON.stringify({ agentId: agent.id, input }) });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(d.error || "Gagal (" + res.status + ")");
+      setNote("Terkirim ke Claude Pro. Menunggu hasil (biasanya 1-5 menit)…");
+      for (let i = 0; i < 60; i++) {
+        await new Promise(r => setTimeout(r, 10000));
+        const h = await fetch("/api/pro/hasil?job=" + d.job).then(r => r.json()).catch(() => ({}));
+        if (h.siap) { setOut(h.teks); setHasil(h.teks); setNote(""); return; }
+      }
+      setNote("Belum ada hasil setelah 10 menit. Cek sesi" + (d.sesi ? ": " + d.sesi : " di claude.ai/code") + ".");
+    } catch (e) { setNote(e instanceof Error ? e.message : "Terjadi kesalahan."); }
+    finally { setLoading(false); }
+  }
 
   // Mode Claude Pro: tanpa kunci API. Prompt agen + bahan disalin, dijalankan di claude.ai (jatah Pro pengguna), jawabannya ditempel kembali.
   async function bukaClaude() {
@@ -77,10 +96,20 @@ export function AgentPanel({ agent, status, pending, now, live, anon = false, on
           <Textarea id="tugas" rows={4} value={input} onChange={e => setInput(e.target.value)} placeholder={agent.hint} className="min-h-[90px] text-sm" />
         </div>
         <div className="flex gap-1 text-xs" role="tablist">
-          <Button size="sm" variant={mode === "pro" ? "default" : "secondary"} onClick={() => setMode("pro")}>Claude Pro (tanpa kunci)</Button>
+          <Button size="sm" variant={mode === "oto" ? "default" : "secondary"} onClick={() => setMode("oto")}>Pro otomatis</Button>
+          <Button size="sm" variant={mode === "pro" ? "default" : "secondary"} onClick={() => setMode("pro")}>Pro manual</Button>
           <Button size="sm" variant={mode === "api" ? "default" : "secondary"} onClick={() => setMode("api")}>API (butuh kunci)</Button>
         </div>
-        {mode === "pro" ? (
+        {mode === "oto" ? (
+          <div className="space-y-2">
+            {!live && <Input type="password" value={kunci} onChange={e => setKunci(e.target.value)} placeholder="Kunci akses (mode demo)" aria-label="Kunci akses" autoComplete="off" />}
+            {anon && <p className="rounded-md border bg-background p-2.5 text-xs">Untuk jalur otomatis, <a href="/login" className="font-semibold underline">masuk dulu</a> agar jatah Pro pemilik tidak disalahgunakan.</p>}
+            <Button className="w-full" onClick={kirimOto} disabled={loading || anon}>{loading ? <Loader2 className="animate-spin" /> : <Send />}{loading ? "Menunggu Claude Pro…" : `Kirim otomatis ke ${agent.name}`}</Button>
+            {note && <p role="status" className="rounded-md bg-warning/10 p-2 text-xs text-warning">{note}</p>}
+            {(out || hasil) && <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-md border bg-background p-2.5 text-xs">{out || hasil}</pre>}
+            <p className="text-xs text-muted-foreground">Memakai jatah Claude Pro pemilik lewat tugas terjadwal. Tidak perlu salin-tempel.</p>
+          </div>
+        ) : mode === "pro" ? (
           <div className="space-y-2">
             <Button className="w-full" onClick={bukaClaude}><Copy /><ExternalLink />Salin prompt &amp; buka Claude</Button>
             {salin && <p role="status" className="rounded-md bg-warning/10 p-2 text-xs text-warning">{salin}</p>}
