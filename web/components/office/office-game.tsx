@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Bell, Moon, Sun, SunMoon, Pause, Play, RotateCcw, ScrollText } from "lucide-react";
+import { Bell, Clock, Moon, Sun, SunMoon, Pause, Play, RotateCcw, ScrollText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { OfficeScene } from "@/components/office/scene";
 import { AgentPanel } from "@/components/office/agent-panel";
@@ -12,6 +12,10 @@ import { cn } from "@/lib/utils";
 
 const NO_DEC: Decisions = {};
 const CLK_START = 360, CLK_END = 1260;
+const wibMinutes = () => {
+  const p = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date());
+  return Number(p.find(x => x.type === "hour")?.value) * 60 + Number(p.find(x => x.type === "minute")?.value);
+};
 const glass = "pointer-events-auto rounded-xl border bg-card/95 shadow-xl ";
 
 export function OfficeGame({ live, anon = false }: { live: boolean; anon?: boolean }) {
@@ -20,6 +24,7 @@ export function OfficeGame({ live, anon = false }: { live: boolean; anon?: boole
   const [chat, setChat] = useState<{ t: number; who: string; text: string }[]>([]);
   const onChat = useCallback((who: string, text: string) => setChat(c => [...c.slice(-5), { t: nowRef.current, who, text }]), []);
   const [playing, setPlaying] = useState(true);
+  const [realtime, setRealtime] = useState(true); // true = ikut jam nyata (WIB)
   const [speed, setSpeed] = useState(1);
   const [dec, setDec] = useStored<Decisions>("kantor.decisions", NO_DEC);
   const [selected, setSelected] = useState<string | null>(null);
@@ -32,20 +37,26 @@ export function OfficeGame({ live, anon = false }: { live: boolean; anon?: boole
   const phase = now < DAY_START ? "Berangkat kerja" : now < DAY_END ? "Jam kerja" : "Pulang";
 
   useEffect(() => {
-    if (!playing) return;
+    if (!realtime) return;
+    const tick = () => setNow(wibMinutes());
+    const first = setTimeout(tick, 0), id = setInterval(tick, 10000);
+    return () => { clearTimeout(first); clearInterval(id); };
+  }, [realtime]);
+  useEffect(() => {
+    if (!playing || realtime) return;
     const id = setInterval(() => setNow(n => (n >= CLK_END ? CLK_START : Math.min(n + 5, CLK_END))), 800 / speed);
     return () => clearInterval(id);
-  }, [playing, speed]);
-  const running = playing;
+  }, [playing, speed, realtime]);
+  const running = playing && !realtime;
 
   const decide = (id: string, d: "Disetujui" | "Revisi" | "Ditolak") => setDec({ ...dec, [id]: { d, t: now } });
-  const toggle = () => setPlaying(!running);
-  const reset = () => { setDec(NO_DEC); setNow(CLK_START); setPlaying(false); setSelected(null); };
+  const toggle = () => { if (realtime) { setRealtime(false); setPlaying(false); } else setPlaying(!playing); };
+  const reset = () => { setDec(NO_DEC); setNow(CLK_START); setRealtime(false); setPlaying(false); setSelected(null); };
   const agent = selected ? agentById(selected) : undefined;
 
   return (
     <div className="fixed inset-0 overflow-hidden bg-[#0c1116]">
-      <OfficeScene key={q} quality={q} mood={mood} state={sim.state} waiting={sim.waiting} selected={selected} now={now} speed={speed} onChat={onChat} onPick={setSelected} onReady={setGl} />
+      <OfficeScene key={q} quality={q} mood={mood} state={sim.state} waiting={sim.waiting} selected={selected} now={now} speed={realtime ? 1 : speed} onChat={onChat} onPick={setSelected} onReady={setGl} />
 
       {gl === false && (
         <div className="absolute inset-0 z-20 grid place-items-center bg-background p-6 text-center">
@@ -61,8 +72,9 @@ export function OfficeGame({ live, anon = false }: { live: boolean; anon?: boole
             <span className="text-2xl font-bold tabular-nums">{fmtTime(now)}</span>
             <span className="hidden text-xs text-muted-foreground sm:inline">{phase}</span>
             <Button variant="secondary" size="icon" className="size-8" onClick={toggle} aria-label={running ? "Jeda" : "Putar"}>{running ? <Pause /> : <Play />}</Button>
-            <Button variant="secondary" size="sm" onClick={() => setSpeed(speed === 1 ? 2 : speed === 2 ? 4 : 1)}>{speed}×</Button>
-            <input type="range" min={CLK_START} max={CLK_END} step={5} value={now} onChange={e => setNow(+e.target.value)} aria-label="Waktu simulasi" className="w-28 accent-primary sm:w-44" />
+            <Button variant="secondary" size="sm" onClick={() => { setRealtime(false); setPlaying(true); setSpeed(speed === 1 ? 2 : speed === 2 ? 4 : 1); }}>{speed}×</Button>
+            <Button variant={realtime ? "default" : "secondary"} size="sm" onClick={() => setRealtime(!realtime)} aria-label="Jam nyata"><Clock />{realtime ? "Jam nyata WIB" : "Simulasi"}</Button>
+            <input type="range" min={CLK_START} max={CLK_END} step={5} value={now} onChange={e => { setRealtime(false); setNow(+e.target.value); }} aria-label="Waktu simulasi" className="w-28 accent-primary sm:w-44" />
             <Button variant="ghost" size="icon" className="size-8" onClick={reset} aria-label="Reset"><RotateCcw /></Button>
           </div>
 
