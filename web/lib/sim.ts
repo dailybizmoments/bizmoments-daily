@@ -24,7 +24,7 @@ function buildEvents(dec: Decisions, now: number): Ev[] {
     const base = SIM.find(e => e.id === id) ?? ev.find(e => e.id === id);
     if (!base || !base.approve) return;
     const who = base.who, nm = agentById(who)?.name ?? who, label = base.approve.replace(/^\(Revisi\) /, "").slice(0, 50);
-    ev.push({ t: x.t, log: `Owner: ${x.d} — ${label}…`, who, state: x.d === "Disetujui" ? "Bekerja" : x.d === "Revisi" ? "Merevisi" : "Istirahat" });
+    ev.push({ t: x.t, log: `Owner: ${x.d} — ${label}…`, who, state: x.d === "Disetujui" ? "Bekerja" : x.d === "Revisi" ? "Merevisi" : "Bekerja" });
     if (x.d === "Revisi" && !id.endsWith("-r")) {
       ev.push({ t: x.t + 60, who, state: "Menunggu Owner", log: `${nm}: revisi selesai, diajukan ulang`, id: id + "-r", approve: "(Revisi) " + base.approve });
     }
@@ -34,7 +34,7 @@ function buildEvents(dec: Decisions, now: number): Ev[] {
 
 export function computeSim(dec: Decisions, now: number): SimResult {
   const state: Record<string, string> = {}, logs: SimResult["logs"] = [], pending: Pending[] = [];
-  AGENTS.forEach(a => { state[a.id] = INITIAL_PRESENT.includes(a.id) ? "Istirahat" : "Belum masuk"; });
+  AGENTS.forEach(a => { state[a.id] = INITIAL_PRESENT.includes(a.id) ? "Bekerja" : "Belum masuk"; });
   buildEvents(dec, now).filter(e => e.t <= now).forEach(e => {
     state[e.who] = e.state;
     if (e.log) logs.push({ t: e.t, text: e.log });

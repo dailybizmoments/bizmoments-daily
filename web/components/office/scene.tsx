@@ -461,22 +461,6 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady, qu
     for (let x = -54; x <= 54; x += 18) streetLamp(x, 31.2, 0);
     [-22, -4, 14, 28].forEach(z => streetLamp(-45, z, 0)); [-20, 0, 20].forEach(z => streetLamp(32, z, 0));
 
-    // Perumahan (di barat kawasan)
-    const HOUSE_COL = [0xf0e2c8, 0xe8d0b0, 0xd8e4ea, 0xf2d6d0, 0xdfe8cf, 0xf5ecd2];
-    const ROOF_COL = [0xb5523a, 0x7a5a4a, 0x56606a, 0xa04030];
-    const houses: { inner: [number, number]; front: [number, number]; spot: [number, number]; side: [number, number] }[] = [];
-    const house = (x: number, z: number, rot: number, i: number) => furn(x, z, rot, (add, g) => {
-      add(5.4, 2.8, 4.6, HOUSE_COL[i % HOUSE_COL.length], 0, 1.4 - 0.5, 0);
-      const rg = new THREE.ConeGeometry(3.9, 1.9, 4); disposables.push(rg); const roof = new THREE.Mesh(rg, mat(ROOF_COL[i % ROOF_COL.length])); roof.rotation.y = Math.PI / 4; roof.scale.set(1.0, 1, 0.88); roof.position.y = 2.8 - 0.5 + 0.95; roof.castShadow = false; g.add(roof);
-      add(0.95, 1.9, 0.1, 0x6b4a32, 0, 0.45, 2.33); add(2.0, 0.12, 1.0, 0xd8d2c6, 0, -0.35, 2.7); add(1.8, 0.1, 0.9, 0xb5523a, 0, 2.2, 2.75);
-      [-1.7, 1.7].forEach(wx => { lampMeshes.push(add(1.0, 0.9, 0.08, 0xaed0ea, wx, 1.0, 2.33, { emissive: 0xffc860, emissiveIntensity: 0.2, roughness: 0.2 })); add(1.15, 0.08, 0.14, 0xffffff, wx, 0.5, 2.36); });
-      lampMeshes.push(add(0.9, 0.8, 0.08, 0xaed0ea, 2.0, 1.0, -2.33, { emissive: 0xffc860, emissiveIntensity: 0.2 }));
-      add(0.7, 1.5, 0.7, 0xa0583e, -1.6, 3.4, -0.8); // cerobong
-      add(8, 0.06, 7.6, 0x6aa04a, 0, -0.46, 0.3); // halaman rumput
-      add(7.6, 0.5, 0.08, 0xf2efe6, 0, -0.2, 3.75); add(0.08, 0.5, 7.4, 0xf2efe6, -3.8, -0.2, 0.2); add(0.08, 0.5, 7.4, 0xf2efe6, 3.8, -0.2, 0.2); // pagar putih
-      if (i % 2 === 0) { add(2.4, 0.1, 4.2, 0x9a9ea4, 3.4, -0.43, 1); }
-    });
-    [-20, -11, -2, 7, 16, 25].forEach((z, i) => { house(-42, z, -Math.PI / 2, i); house(-53.5, z + 2, Math.PI / 2, i + 3); houses.push({ inner: [-44.3, z], front: [-45.5, z], spot: [-46.8, z - 1.5], side: [-45.5, z - 1.5] }, { inner: [-51.2, z + 2], front: [-50.3, z + 2], spot: [-49.2, z + 1], side: [-50.3, z + 1] }); tree(-39.4, z - 3.2, 0.9); tree(-56.8, z + 4.6, 1); bush(-44.4, z + 2.8, 0.9); bush(-51.2, z + 5, 0.9); });
     [-58, -56].forEach(x => [-28, -10, 8, 26].forEach(z => tree(x - 2, z, 1.15)));
 
     // Pohon pembatas
@@ -529,8 +513,8 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady, qu
     const DOOR = new THREE.Vector3(0, 0, 13);
     const LOUNGE_PTS: [number, number][] = [[14.9, -10.5], [16.4, -10.5], [17.1, -7.4], [18.6, -7.4], [14.9, -4.3], [16.4, -4.3], [0.2, -4.9], [1.3, -4.9], [2.4, -4.9]];
     const LOUNGE = AGENTS.map((_, i) => new THREE.Vector3(LOUNGE_PTS[i % LOUNGE_PTS.length][0], 0, LOUNGE_PTS[i % LOUNGE_PTS.length][1]));
-    type Actor = { g: THREE.Group; body: THREE.Mesh; head: THREE.Mesh; redraw: (...a: unknown[]) => void; bang: THREE.Sprite; status: string; wait: boolean; target: THREE.Vector3; placed: boolean; absent: boolean; idx: number; arms: THREE.Group[]; legs: THREE.Group[]; path: THREE.Vector3[]; phase: "home" | "busy" | "office"; script: Step[]; car: THREE.Group; stall: number; hs: (typeof houses)[number]; say: (t: string) => void; bt: number; bsp: THREE.Sprite };
-    type Step = { k: "walk" | "drive"; pts: THREE.Vector3[] } | { k: "hide" } | { k: "show"; p: THREE.Vector3 } | { k: "say"; t: string } | { k: "arrive" } | { k: "home" };
+    type Actor = { g: THREE.Group; body: THREE.Mesh; head: THREE.Mesh; redraw: (...a: unknown[]) => void; bang: THREE.Sprite; status: string; wait: boolean; target: THREE.Vector3; placed: boolean; absent: boolean; idx: number; arms: THREE.Group[]; legs: THREE.Group[]; path: THREE.Vector3[]; phase: "home" | "busy" | "office"; script: Step[]; car: THREE.Group; stall: number; say: (t: string) => void; bt: number; bsp: THREE.Sprite };
+    type Step = { k: "walk" | "drive"; pts: THREE.Vector3[] } | { k: "car"; v: boolean; p?: THREE.Vector3 } | { k: "hide" } | { k: "show"; p: THREE.Vector3 } | { k: "say"; t: string } | { k: "arrive" } | { k: "home" };
     const actors: Record<string, Actor> = {};
     // Manusia 3D semi-realistis: tiap bagian digabung per mesh (vertex color) supaya ringan
     type Look = { f: boolean; skin: number; hair: "short" | "long" | "bun" | "curly" | "bald" | "gray" | "hijab" | "bob"; hairC: number; glasses?: boolean; beard?: boolean; suit?: boolean; bottom: number; skirt?: boolean; top?: number };
@@ -634,7 +618,7 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady, qu
       }, 440, 170, 3.6);
       bub.sp.position.y = 4.35; bub.sp.visible = false; bub.sp.renderOrder = 20; (bub.sp.material as THREE.SpriteMaterial).depthTest = false;
       g.add(body, head, lab.sp, bang.sp, bub.sp);
-      const stallX = [1.5, 4.5, 7.5, 10.5, 13.5, -1.5, -4.5, -7.5, -10.5][i % 9], hs = houses[(i * 5 + 1) % houses.length];
+      const stallX = [1.5, 4.5, 7.5, 10.5, 13.5, -1.5, -4.5, -7.5, -10.5][i % 9];
       const carG = furn(0, 0, 0, add => {
         const cc = parseInt(a.color.replace("#", ""), 16);
         add(1.8, 0.7, 4.0, cc, 0, 0.55, 0); add(1.6, 0.55, 2.1, 0xcfe0ec, 0, 1.15, -0.1, { roughness: 0.2 });
@@ -642,7 +626,7 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady, qu
         [-0.6, 0.6].forEach(sx => add(0.3, 0.12, 0.05, 0xfff2b0, sx, 0.6, 2.01, { emissive: 0xfff2b0, emissiveIntensity: 0.3 }));
       });
       g.position.copy(DOOR); g.visible = false; scene.add(g);
-      actors[a.id] = { g, body, head, redraw: lab.redraw, bang: bang.sp, status: "", wait: false, target: DOOR.clone(), placed: false, absent: false, idx: i, arms, legs, path: [], phase: "home", script: [], car: carG, stall: stallX, hs, bt: 0, bsp: bub.sp,
+      actors[a.id] = { g, body, head, redraw: lab.redraw, bang: bang.sp, status: "", wait: false, target: DOOR.clone(), placed: false, absent: false, idx: i, arms, legs, path: [], phase: "home", script: [], car: carG, stall: stallX, bt: 0, bsp: bub.sp,
         say: (t: string) => { bub.redraw(t); bub.sp.visible = true; (bub.sp.material as THREE.SpriteMaterial).opacity = 1; actors[a.id].bt = 4.2 + t.length * 0.03; chatRef.current?.(a.name, t); } };
     });
 
@@ -696,48 +680,37 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady, qu
     const applyLast = () => {
       AGENTS.forEach(a => {
         const A = actors[a.id], raw = lastSt[a.id] ?? "Belum masuk", wait = lastWait.has(a.id);
-        const status = ABSENT.includes(raw) ? (A.phase === "office" ? "Istirahat" : A.phase === "busy" ? "Di perjalanan" : "Di rumah") : raw;
+        const status = A.phase === "busy" ? "Di perjalanan" : A.phase === "home" ? "Pulang" : raw === "Istirahat" || ABSENT.includes(raw) ? "Bekerja" : raw;
         if (A.status !== status || A.wait !== wait) { A.status = status; A.wait = wait; A.redraw(a.name, status, wait); A.bang.visible = wait && A.phase === "office"; }
-        const nt = status === "Istirahat" ? LOUNGE[A.idx] : seat[a.id] ?? LOUNGE[A.idx];
+        const nt = seat[a.id] ?? LOUNGE[A.idx];
         if (A.phase === "office" && A.placed && nt.distanceToSquared(A.target) > 0.01) A.path = buildPath(A.g.position, nt);
         A.target = nt;
       });
     };
     const P = (x: number, z: number) => new THREE.Vector3(x, 0, z);
     const SZ = 25.2;
-    const carOut = (A: Actor) => {
-      const { spot } = A.hs, east = spot[0] > -48, xs = A.stall;
-      const r = [P(xs, 27.9), P(0, 27.9), P(0, 38), P(-49.2, 38)];
-      if (east) r.push(P(-49.2, spot[1] + 4), P(-46.8, spot[1] + 1.5), P(-46.8, spot[1])); else r.push(P(-49.2, spot[1]));
-      return r;
-    };
-    const carBack = (A: Actor) => {
-      const { spot } = A.hs, east = spot[0] > -48, xs = A.stall;
-      return [...(east ? [] : [P(-46.8, spot[1] + 2)]), P(-46.8, 34), P(0, 34), P(0, 27.9), P(xs, 27.9), P(xs, SZ)];
-    };
-    const parkHome = (A: Actor) => { A.car.position.set(A.hs.spot[0], 0, A.hs.spot[1]); A.car.rotation.y = 0; };
-    const parkWork = (A: Actor) => { A.car.position.set(A.stall, 0, SZ); A.car.rotation.y = Math.PI; };
+    const AWAY = (z: number) => P(-62, z); // ujung peta di sebelah barat: arah pulang
+    const carOut = (A: Actor) => [P(A.stall, 27.9), P(0, 27.9), P(0, 38), AWAY(38)];
+    const carBack = (A: Actor) => [P(0, 34), P(0, 27.9), P(A.stall, 27.9), P(A.stall, SZ)];
+    const parkWork = (A: Actor) => { A.car.position.set(A.stall, 0, SZ); A.car.rotation.y = Math.PI; A.car.visible = true; };
     const snap = (A: Actor, want: "home" | "office") => {
       A.script = []; A.path = []; A.phase = want; A.placed = true;
       applyLast();
-      if (want === "home") { A.g.visible = false; parkHome(A); } else { A.g.position.copy(A.target); A.g.visible = true; parkWork(A); }
+      if (want === "home") { A.g.visible = false; A.car.visible = false; } else { A.g.position.copy(A.target); A.g.visible = true; parkWork(A); }
     };
     const goWork = (A: Actor) => {
-      A.phase = "busy"; applyLast(); const h = A.hs;
+      A.phase = "busy"; applyLast();
       A.script = [
-        { k: "show", p: P(h.inner[0], h.inner[1]) }, { k: "say", t: "Berangkat dulu ya, dah!" },
-        { k: "walk", pts: [P(h.front[0], h.front[1]), P(h.side[0], h.side[1])] }, { k: "hide" },
-        { k: "drive", pts: carBack(A) },
+        { k: "car", v: true, p: AWAY(34) }, { k: "drive", pts: carBack(A) },
         { k: "show", p: P(A.stall, 21.9) }, { k: "walk", pts: [P(A.stall, 21.3), P(0, 21.3), P(0, 13)] }, { k: "arrive" },
       ];
     };
     const goHome = (A: Actor) => {
-      A.phase = "busy"; applyLast(); const h = A.hs;
+      A.phase = "busy"; applyLast();
       A.script = [
         { k: "say", t: "Sudah selesai, saya pulang duluan!" },
         { k: "walk", pts: [...buildPath(A.g.position, P(0, 13)), P(0, 21.3), P(A.stall, 21.3)] }, { k: "hide" },
-        { k: "drive", pts: carOut(A) },
-        { k: "show", p: P(h.side[0], h.side[1]) }, { k: "walk", pts: [P(h.front[0], h.front[1]), P(h.inner[0], h.inner[1])] }, { k: "say", t: "Sampai rumah. Capek, tapi puas!" }, { k: "hide" }, { k: "home" },
+        { k: "drive", pts: carOut(A) }, { k: "car", v: false }, { k: "home" },
       ];
     };
     const DEP = (i: number) => 372 + i * 5, LEAVE = (i: number) => 1085 + i * 4;
@@ -760,6 +733,7 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady, qu
         const st = A.script[0];
         if (st.k === "hide") { A.g.visible = false; A.script.shift(); continue; }
         if (st.k === "show") { A.g.position.copy(st.p); A.g.visible = true; A.script.shift(); continue; }
+        if (st.k === "car") { if (st.p) { A.car.position.copy(st.p); A.car.rotation.y = Math.PI / 2; } A.car.visible = st.v; A.script.shift(); continue; }
         if (st.k === "say") { A.say(st.t); A.script.shift(); continue; }
         if (st.k === "home") { A.phase = "home"; A.script.shift(); applyLast(); continue; }
         if (st.k === "arrive") { A.phase = "office"; A.script.shift(); applyLast(); A.path = buildPath(A.g.position, A.target); A.say("Pagi! Siap kerja hari ini."); return; }
@@ -788,13 +762,7 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady, qu
       ["Ada yang butuh persetujuan saya?", "Dua klip menunggu keputusan, {b}."],
       ["Tren minggu ini lagi naik di konten podcast.", "Oke, kita ambil momen lucunya saja."],
     ];
-    const CASUAL: [string, string][] = [
-      ["Kopinya enak banget hari ini.", "Iya, tambah satu lagi ah."],
-      ["{b}, makan siang apa nih?", "Nasi goreng kantin kayaknya."],
-      ["Semalam nonton apa?", "Serial baru, bikin begadang!"],
-      ["Macet nggak tadi pagi?", "Lancar, untung berangkat pagi."],
-    ];
-    const SOLO = ["Hmm, sedikit lagi selesai...", "Kopi dulu, baru lanjut.", "Deadline mepet, semangat!", "Klip ini bakal viral nih."];
+    const SOLO = ["Hmm, sedikit lagi selesai...", "Deadline mepet, semangat!", "Klip ini bakal viral nih."];
     const queue: { at: number; A: Actor; t: string }[] = [];
     let chatT = 3, reT = 0;
     const talk = () => {
@@ -804,7 +772,7 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady, qu
       const near = here.filter(o => o !== a && roomOf(o.g.position.x, o.g.position.z) === roomOf(a.g.position.x, a.g.position.z) && o.g.position.distanceTo(a.g.position) < 9);
       if (!near.length) { if (Math.random() < 0.5) queue.push({ at: elapsed, A: a, t: SOLO[Math.floor(Math.random() * SOLO.length)] }); return; }
       const b = near[Math.floor(Math.random() * near.length)];
-      const both = a.status === "Istirahat" && b.status === "Istirahat", set = both ? CASUAL : WORK, pr = set[Math.floor(Math.random() * set.length)];
+      const pr = WORK[Math.floor(Math.random() * WORK.length)];
       const nm = (A: Actor) => AGENTS[A.idx].name.split(" ")[0];
       queue.push({ at: elapsed, A: a, t: pr[0].replace("{b}", nm(b)) }, { at: elapsed + 2.8, A: b, t: pr[1].replace("{b}", nm(a)) });
       [a, b].forEach((X, k) => { const o = k ? a : b; X.g.rotation.y = Math.atan2(o.g.position.x - X.g.position.x, o.g.position.z - X.g.position.z); });
