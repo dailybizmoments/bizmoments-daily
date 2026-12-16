@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { Copy, ExternalLink } from "lucide-react";
+import { useStored } from "@/lib/use-stored";
 import { Loader2, Send, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
@@ -18,6 +20,18 @@ export function AgentPanel({ agent, status, pending, now, live, anon = false, on
   const [out, setOut] = useState("");
   const [note, setNote] = useState("");
   const [loading, setLoading] = useState(false);
+  const [mode, setMode] = useState<"pro" | "api">("pro");
+  const [hasil, setHasil] = useStored<string>(`kantor.hasil.${agent.id}`, "");
+  const [salin, setSalin] = useState("");
+
+  // Mode Claude Pro: tanpa kunci API. Prompt agen + bahan disalin, dijalankan di claude.ai (jatah Pro pengguna), jawabannya ditempel kembali.
+  async function bukaClaude() {
+    if (!input.trim()) { setSalin("Tulis tugas atau tempel bahannya dulu."); return; }
+    const teks = `${agent.prompt}\n\n---\nBAHAN:\n${input.trim()}`;
+    try { await navigator.clipboard.writeText(teks); setSalin("Prompt tersalin. Di claude.ai tekan Ctrl+V lalu kirim, kemudian tempel jawabannya di bawah."); }
+    catch { setSalin("Gagal menyalin otomatis. Salin manual dari kotak tugas."); }
+    window.open("https://claude.ai/new", "_blank", "noopener,noreferrer");
+  }
 
   async function kirim() {
     if (!input.trim()) { setNote("Tulis tugas atau tempel bahannya dulu."); return; }
@@ -62,12 +76,28 @@ export function AgentPanel({ agent, status, pending, now, live, anon = false, on
           <label htmlFor="tugas" className="mb-1 block text-xs font-semibold uppercase tracking-wide text-muted-foreground">Beri tugas</label>
           <Textarea id="tugas" rows={4} value={input} onChange={e => setInput(e.target.value)} placeholder={agent.hint} className="min-h-[90px] text-sm" />
         </div>
+        <div className="flex gap-1 text-xs" role="tablist">
+          <Button size="sm" variant={mode === "pro" ? "default" : "secondary"} onClick={() => setMode("pro")}>Claude Pro (tanpa kunci)</Button>
+          <Button size="sm" variant={mode === "api" ? "default" : "secondary"} onClick={() => setMode("api")}>API (butuh kunci)</Button>
+        </div>
+        {mode === "pro" ? (
+          <div className="space-y-2">
+            <Button className="w-full" onClick={bukaClaude}><Copy /><ExternalLink />Salin prompt &amp; buka Claude</Button>
+            {salin && <p role="status" className="rounded-md bg-warning/10 p-2 text-xs text-warning">{salin}</p>}
+            <label htmlFor="hasil" className="block text-xs font-semibold uppercase tracking-wide text-muted-foreground">Tempel jawaban Claude di sini</label>
+            <Textarea id="hasil" rows={5} value={hasil} onChange={e => setHasil(e.target.value)} placeholder="Jawaban tersimpan di perangkat ini." className="text-sm" />
+            <p className="text-xs text-muted-foreground">Memakai jatah Claude Pro Anda sendiri, tanpa login dan tanpa API key.</p>
+          </div>
+        ) : (
+          <>
         {!live && <Input type="password" value={kunci} onChange={e => setKunci(e.target.value)} placeholder="Kunci akses (mode demo)" aria-label="Kunci akses" autoComplete="off" />}
         {anon && <p className="rounded-md border bg-background p-2.5 text-xs">Kantor terbuka untuk semua orang. Untuk memberi tugas ke AI, <a href="/login" className="font-semibold underline">masuk dulu</a> agar kunci Claude tidak dipakai sembarang orang.</p>}
         <Button className="w-full" onClick={kirim} disabled={loading || anon}>{loading ? <Loader2 className="animate-spin" /> : <Send />}{loading ? `${agent.name} sedang bekerja…` : `Kirim ke ${agent.name}`}</Button>
         {live && <p className="text-xs text-muted-foreground">Setiap tugas memakai 1 kredit.</p>}
         {note && <p role="status" className="rounded-md bg-warning/10 p-2 text-warning">{note}</p>}
         {out && <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-md border bg-background p-2.5 text-xs">{out}</pre>}
+          </>
+        )}
       </div>
     </section>
   );

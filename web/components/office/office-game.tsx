@@ -119,7 +119,7 @@ export function OfficeGame({ live, anon = false }: { live: boolean; anon?: boole
         {/* Bawah: panel agen + petunjuk */}
         <div className="flex items-end justify-between gap-3">
           {agent
-            ? <AgentPanel key={agent.id} agent={agent} status={sim.state[agent.id]} pending={sim.pending.filter(p => p.who === agent.id)} now={now} live={live} anon={anon} onDecide={decide} onClose={() => setSelected(null)} />
+            ? <AgentPanel key={agent.id} agent={agent} status={["Sudah pulang", "Belum masuk"].includes(sim.state[agent.id]) ? "Bekerja" : sim.state[agent.id]} pending={sim.pending.filter(p => p.who === agent.id)} now={now} live={live} anon={anon} onDecide={decide} onClose={() => setSelected(null)} />
             : <p className="pointer-events-none rounded-full bg-background/70 px-3 py-1 text-xs text-muted-foreground">Seret untuk memutar · scroll untuk zoom · klik karyawan untuk memberi tugas</p>}
         </div>
       </div>
