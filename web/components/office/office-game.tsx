@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { OfficeScene } from "@/components/office/scene";
 import { AgentPanel } from "@/components/office/agent-panel";
 import { agentById } from "@/lib/agents";
-import { DAY_END, DAY_START, URGENT_AFTER, computeSim, fmtTime, waitText, type Decisions } from "@/lib/sim";
+import { DAY_START, URGENT_AFTER, computeSim, fmtTime, waitText, type Decisions } from "@/lib/sim";
 import { useStored } from "@/lib/use-stored";
 import { cn } from "@/lib/utils";
 
@@ -34,7 +34,7 @@ export function OfficeGame({ live, anon = false }: { live: boolean; anon?: boole
   const [q, setQ] = useStored<"auto" | "lite" | "high">("kantor.kualitas", "auto");
 
   const sim = useMemo(() => computeSim(dec, now), [dec, now]);
-  const phase = now < DAY_START ? "Berangkat kerja" : now < DAY_END ? "Jam kerja" : "Pulang";
+  const phase = now < 360 ? "Kerja dini hari" : now < 660 ? "Kerja pagi" : now < 900 ? "Kerja siang" : now < 1080 ? "Kerja sore" : "Kerja malam";
 
   useEffect(() => {
     if (!realtime) return;

@@ -713,10 +713,11 @@ export function OfficeScene({ state, waiting, selected, now, onPick, onReady, qu
         { k: "drive", pts: carOut(A) }, { k: "car", v: false }, { k: "home" },
       ];
     };
+    const ALWAYS_AT_OFFICE = true; // karyawan AI bekerja terus, siang dan malam (ubah ke false untuk siklus pulang-berangkat)
     const DEP = (i: number) => 372 + i * 5, LEAVE = (i: number) => 1085 + i * 4;
     const evaluate = (jump: boolean) => {
       AGENTS.forEach(a => {
-        const A = actors[a.id], want = curNow >= DEP(A.idx) && curNow < LEAVE(A.idx) ? "office" : "home";
+        const A = actors[a.id], want: "home" | "office" = ALWAYS_AT_OFFICE || (curNow >= DEP(A.idx) && curNow < LEAVE(A.idx)) ? "office" : "home";
         if (jump || !A.placed) snap(A, want);
         else if (A.phase === "home" && want === "office") goWork(A);
         else if (A.phase === "office" && want === "home") goHome(A);
