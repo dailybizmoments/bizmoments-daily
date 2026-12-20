@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { hasSupabase } from "@/lib/supabase/config";
 
 const overpass = Overpass({ variable: "--font-overpass", subsets: ["latin"], weight: ["700", "900"] });
-export const metadata: Metadata = { title: "Dashboard — Studio Klip" };
+export const metadata: Metadata = { title: "Beranda — Studio Klip" };
 
 // Sesi login yang sama dengan kantor 3D (Supabase). Dashboard terbuka untuk umum; hanya tugas AI yang butuh login.
 async function Gate() {

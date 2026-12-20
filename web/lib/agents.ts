@@ -9,7 +9,7 @@ export const AGENTS: Agent[] = [
     "name": "Arya",
     "initial": "A",
     "color": "#ff6a3d",
-    "role": "CEO / AI Director",
+    "role": "Direktur Utama / Direktur AI",
     "zone": "Ruang Pimpinan",
     "desc": "Mengelola seluruh perusahaan, membagi tugas, mengambil keputusan operasional, mengawasi jadwal, dan menyampaikan hasil akhir kepada Owner.",
     "output": "Rencana harian, pembagian tugas, laporan ringkas untuk Owner.",
@@ -22,7 +22,7 @@ export const AGENTS: Agent[] = [
     "name": "Nadia",
     "initial": "N",
     "color": "#3b8ee0",
-    "role": "Trend & Research Analyst",
+    "role": "Analis Tren & Riset",
     "zone": "Riset",
     "desc": "Memantau campaign yang dibuka Whop, membaca brief dan aturannya, memilih campaign yang paling layak dikerjakan, lalu menyusun content brief.",
     "output": "Daftar campaign berperingkat + content brief.",
@@ -35,7 +35,7 @@ export const AGENTS: Agent[] = [
     "name": "Bayu",
     "initial": "B",
     "color": "#8b4fd6",
-    "role": "Video Clipper Specialist",
+    "role": "Spesialis Pemotong Video",
     "zone": "Produksi",
     "desc": "Memilih momen menarik dari materi video panjang dan menyusunnya menjadi rekomendasi klip pendek dalam bentuk editing brief.",
     "output": "Editing brief: daftar klip dengan timestamp, durasi, alasan momen.",
@@ -48,7 +48,7 @@ export const AGENTS: Agent[] = [
     "name": "Sinta",
     "initial": "S",
     "color": "#e0488a",
-    "role": "Hook & Caption Writer",
+    "role": "Penulis Hook & Teks",
     "zone": "Produksi",
     "desc": "Membuat judul, hook pembuka, caption, dan hashtag untuk setiap klip, lalu memeriksa tata bahasanya.",
     "output": "Per klip: hook, teks layar, caption, hashtag, judul (YouTube).",
@@ -61,7 +61,7 @@ export const AGENTS: Agent[] = [
     "name": "Reza",
     "initial": "R",
     "color": "#20a08a",
-    "role": "Video Editor",
+    "role": "Editor Video",
     "zone": "Produksi",
     "desc": "Menyusun dan mengedit klip 9:16 sesuai editing brief: potongan, subtitle, teks layar, dan kebersihan audio.",
     "output": "Instruksi edit rinci / checklist hasil edit per klip.",
@@ -74,7 +74,7 @@ export const AGENTS: Agent[] = [
     "name": "Wulan",
     "initial": "W",
     "color": "#dca21f",
-    "role": "QA & Rights Reviewer",
+    "role": "Pemeriksa Mutu & Hak Cipta",
     "zone": "Tinjau & QA",
     "desc": "Memastikan setiap klip memenuhi standar kualitas, izin, fakta, dan aksesibilitas sebelum diajukan kepada Owner.",
     "output": "Lulus / Revisi / Tolak per klip + alasan, sebagai bahan keputusan 'Boleh tayang?'.",
@@ -87,7 +87,7 @@ export const AGENTS: Agent[] = [
     "name": "Galih",
     "initial": "G",
     "color": "#4a6fe0",
-    "role": "Instagram Account Manager",
+    "role": "Pengelola Akun Instagram",
     "zone": "Tayang & Distribusi",
     "desc": "Mengelola akun-akun Instagram Studio Klip untuk pasar luar negeri: kalender Reels per akun, cek kesehatan akun, lalu menyiapkan submit link ke Whop.",
     "output": "Kalender Reels per akun, jam tayang, laporan kesehatan, draf submit Whop.",
@@ -100,7 +100,7 @@ export const AGENTS: Agent[] = [
     "name": "Dinda",
     "initial": "D",
     "color": "#c43c3c",
-    "role": "YouTube Channel Manager",
+    "role": "Pengelola Kanal YouTube",
     "zone": "Tayang & Distribusi",
     "desc": "Mengelola channel YouTube Shorts Studio Klip untuk pasar luar negeri: jadwal per channel, judul dan deskripsi berbahasa Inggris yang mudah dicari, cek kesehatan channel, dan submit link ke Whop.",
     "output": "Jadwal Shorts per channel, judul/deskripsi, laporan kesehatan, draf submit Whop.",
@@ -113,7 +113,7 @@ export const AGENTS: Agent[] = [
     "name": "Putri",
     "initial": "P",
     "color": "#5a9a28",
-    "role": "Performance Analyst",
+    "role": "Analis Performa",
     "zone": "Tayang & Distribusi",
     "desc": "Membaca angka performa per akun dan per campaign (views, retensi, status approval Whop), lalu menyusun laporan harian.",
     "output": "Laporan harian: views, retensi, status approval, rekomendasi.",
@@ -125,33 +125,33 @@ export const AGENTS: Agent[] = [
 
 export const BACKUP_ROLES: string[][] = [
   [
-    "Strategy & Research",
-    "SEO Research Specialist",
+    "Strategi & Riset",
+    "Spesialis Riset SEO",
     "Campaign meminta klip diunggah juga ke YouTube dan perlu optimasi judul"
   ],
   [
-    "Creative & Production",
-    "Thumbnail Specialist, Graphic Designer, Motion Graphic Designer",
+    "Kreatif & Produksi",
+    "Spesialis Thumbnail, Desainer Grafis, Desainer Motion Graphic",
     "Brief campaign mewajibkan sampul atau animasi teks khusus"
   ],
   [
-    "Social Media",
-    "Community Manager",
+    "Media Sosial",
+    "Pengelola Komunitas",
     "Akun clip mulai ramai komentar dan perlu dibalas rutin"
   ],
   [
     "Editorial",
-    "Fact Checker khusus, Storyteller",
+    "Pemeriksa Fakta khusus, Pencerita",
     "Campaign berisi topik sensitif (kesehatan, keuangan, berita)"
   ],
   [
-    "Project & Operations",
-    "Content Operations Specialist",
+    "Proyek & Operasional",
+    "Spesialis Operasional Konten",
     "Campaign aktif lebih dari 3 sekaligus dan butuh template kerja"
   ],
   [
-    "Business & Admin",
-    "Administration Specialist",
+    "Bisnis & Administrasi",
+    "Spesialis Administrasi",
     "Rekap pembayaran dan bukti views dari banyak Whop mulai menumpuk"
   ]
 ];
