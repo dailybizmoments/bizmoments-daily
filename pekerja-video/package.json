@@ -4,7 +4,8 @@
   "type": "module",
   "version": "0.1.0",
   "description": "Pekerja video Studio Klip: unduh, transkrip, usulan klip (tahap 2).",
-  "scripts": { "start": "node src/worker.mjs", "test": "node --test" },
+  "scripts": { "start": "node --env-file-if-exists=.env src/worker.mjs", "test": "node --test",
+    "cek": "node --env-file-if-exists=.env src/cek.mjs" },
   "dependencies": { "@anthropic-ai/sdk": "^0.70.0", "@supabase/supabase-js": "^2.58.0" },
   "engines": { "node": ">=20" }
 }

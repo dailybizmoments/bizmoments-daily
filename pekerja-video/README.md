@@ -10,7 +10,7 @@ Mengambil pekerjaan yang menunggu di tahap **Brief**, lalu: cek durasi → unduh
 docker build -t pekerja-video .
 docker run -d --restart unless-stopped --env-file .env -v "$PWD/data:/app/data" pekerja-video
 ```
-Tanpa Docker: `npm install`, `pip install faster-whisper yt-dlp`, pasang `ffmpeg`, lalu `node --env-file=.env src/worker.mjs`.
+Tanpa Docker: `npm install`, `pip install faster-whisper yt-dlp`, pasang `ffmpeg`, lalu `npm run cek` (memeriksa alat, .env, login, tabel, bucket) dan `npm start`.
 
 ## Tahap 3 (render)
 Setelah Owner menyetujui usulan (gerbang 1), pekerja memotong tiap klip dari `data/<id>/sumber.mp4`, memotong tengah ke 9:16 (1080x1920), membakar subtitle dari transkrip, lalu cek mutu otomatis (durasi 15-60 dtk, ukuran 1080x1920, ada audio). Yang lolos diunggah ke bucket privat `klip`, lalu pekerjaan berhenti di gerbang 2 (Owner menonton dan memutuskan). Pekerja yang me-render harus mesin yang sama dengan yang mengunduh (file ada di `data/`); jika tidak, pekerjaan gagal dengan pesan jelas dan bisa Diulangi.
