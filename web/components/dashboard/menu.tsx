@@ -6,7 +6,7 @@ import { ART, BG, SIGN } from "./static-art";
 import { AGENTS, agentById } from "@/lib/agents";
 import { computeSim, fmtTime, type Decisions } from "@/lib/sim";
 import { useStored } from "@/lib/use-stored";
-import { GERBANG, TAHAP, aktif, useJobs, type Job } from "@/lib/jobs";
+import { GERBANG, TAHAP, aktif, useJobs, type Job, type Klip } from "@/lib/jobs";
 
 const DAY = { red: "#DD6246", teal: "#2B8797", obj: "#2D4460", obj2: "#8CA8BC", stars: 0, glow: "none" };
 const SKY: Record<string, Record<string, string | number>> = {
@@ -25,6 +25,10 @@ const H2: CSSProperties = { margin: 0, fontFamily: OVP, fontWeight: 900, fontSiz
 const MAIN: CSSProperties = { minHeight: 56, border: 0, backgroundColor: "#FFC53D", color: "#14213A", fontSize: 17, fontWeight: 600, display: "flex", alignItems: "center", justifyContent: "center", textDecoration: "none" };
 const ALT: CSSProperties = { minHeight: 48, padding: "12px 16px", border: "1px solid var(--line)", backgroundColor: "transparent", color: "inherit", fontSize: 16, fontWeight: 500, textAlign: "left" };
 const P0: CSSProperties = { margin: 0 };
+const mmss = (s: number) => Math.floor(s / 60) + ":" + String(Math.round(s % 60)).padStart(2, "0");
+function DaftarKlip({ klip }: { klip: Klip[] }) {
+  return <ol style={{ margin: 0, padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 8, maxHeight: 220, overflowY: "auto", fontSize: 14 }}>{klip.map(k => <li key={k.no} style={{ borderLeft: "4px solid #FFC53D", paddingLeft: 10 }}><b>Klip {k.no}</b> · {mmss(k.mulai)}–{mmss(k.selesai)} ({k.durasi} dtk)<br /><span style={{ color: "var(--soft)" }}>&ldquo;{k.kutipan}&rdquo; · {k.alasan}</span></li>)}</ol>;
+}
 
 export function DashboardMenu({ anon = false }: { anon?: boolean }) {
   const [ms, setMs] = useState(0);
@@ -138,7 +142,7 @@ export function DashboardMenu({ anon = false }: { anon?: boolean }) {
               </span>
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}><label htmlFor="aturan" style={{ fontWeight: 600 }}>Aturan campaign (opsional)</label><textarea id="aturan" rows={3} value={aturan} onChange={e => setAturan(e.target.value)} placeholder="Platform, durasi, hashtag wajib, larangan" style={{ boxSizing: "border-box", padding: 12, border: "1px solid var(--soft)", background: "transparent", color: "inherit", fontSize: 15, resize: "vertical" }} /></div>
-            <p style={{ margin: "auto 0 0", fontSize: 15 }}>{msg || "Pekerja video otomatis belum aktif. Tahap bisa Anda majukan sendiri sementara itu."}</p>
+            <p style={{ margin: "auto 0 0", fontSize: 15 }}>{msg || "Pastikan Anda berhak memakai video ini dan sesuai aturan campaign. Jika pekerja video belum dijalankan, tahap bisa Anda majukan sendiri."}</p>
             <button type="button" className="main" onClick={make} style={MAIN}>Buat {count} klip</button>
           </>}
 
@@ -147,6 +151,7 @@ export function DashboardMenu({ anon = false }: { anon?: boolean }) {
             {gateJobs.map(j => (
               <div key={j.id} style={{ display: "flex", flexDirection: "column", gap: 8, borderBottom: "1px solid var(--line)", paddingBottom: 12 }}>
                 <p style={P0}><span style={{ fontWeight: 600 }}>{j.nama}</span> · {j.jumlah} klip · gerbang {j.tahap === 1 ? "1 (brief klip)" : "2 (hasil akhir)"}</p>
+                {j.usulan.length > 0 && <DaftarKlip klip={j.usulan} />}
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                   <button type="button" className="main" onClick={() => void aksi(j.id, "setujui")} style={{ ...MAIN, minHeight: 48, padding: "0 16px", fontSize: 16 }}>Setujui</button>
                   <button type="button" className="alt" onClick={() => void aksi(j.id, "revisi")} style={{ ...ALT, minHeight: 48 }}>Revisi</button>
@@ -210,7 +215,9 @@ export function DashboardMenu({ anon = false }: { anon?: boolean }) {
                   <span style={{ fontSize: 14, fontWeight: 400, color: "var(--soft)" }}>{nowS ? STATUS_LABEL[job.status] : done ? "Selesai" : ""}</span>
                 </li>); })}
             </ol>
+            {job.usulan.length > 0 && <DaftarKlip klip={job.usulan} />}
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              {job.status === "gagal" && <button type="button" className="main" onClick={() => void aksi(job.id, "ulangi")} style={{ ...MAIN, minHeight: 48, padding: "0 16px", fontSize: 16 }}>Ulangi</button>}
               {job.status === "menunggu" && GERBANG.includes(job.tahap) && <>
                 <button type="button" className="main" onClick={() => void aksi(job.id, "setujui")} style={{ ...MAIN, minHeight: 48, padding: "0 16px", fontSize: 16 }}>Setujui</button>
                 <button type="button" className="alt" onClick={() => void aksi(job.id, "revisi")} style={{ ...ALT, minHeight: 48 }}>Revisi</button>
