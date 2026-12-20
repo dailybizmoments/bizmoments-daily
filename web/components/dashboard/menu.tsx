@@ -6,7 +6,7 @@ import { ART, BG, SIGN } from "./static-art";
 import { AGENTS, agentById } from "@/lib/agents";
 import { computeSim, fmtTime, type Decisions } from "@/lib/sim";
 import { useStored } from "@/lib/use-stored";
-import { GERBANG, TAHAP, aktif, useJobs, type Job, type Klip } from "@/lib/jobs";
+import { GERBANG, TAHAP, aktif, useJobs, type Hasil, type Job, type Klip } from "@/lib/jobs";
 
 const DAY = { red: "#DD6246", teal: "#2B8797", obj: "#2D4460", obj2: "#8CA8BC", stars: 0, glow: "none" };
 const SKY: Record<string, Record<string, string | number>> = {
@@ -30,6 +30,22 @@ function DaftarKlip({ klip }: { klip: Klip[] }) {
   return <ol style={{ margin: 0, padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 8, maxHeight: 220, overflowY: "auto", fontSize: 14 }}>{klip.map(k => <li key={k.no} style={{ borderLeft: "4px solid #FFC53D", paddingLeft: 10 }}><b>Klip {k.no}</b> · {mmss(k.mulai)}–{mmss(k.selesai)} ({k.durasi} dtk)<br /><span style={{ color: "var(--soft)" }}>&ldquo;{k.kutipan}&rdquo; · {k.alasan}</span></li>)}</ol>;
 }
 
+function HasilKlip({ hasil, urlKlip }: { hasil: Hasil[]; urlKlip: (p: string) => Promise<string | null> }) {
+  const [urls, setUrls] = useState<Record<string, string | null>>({});
+  const kunci = hasil.map(h => h.path).join("|");
+  useEffect(() => {
+    let batal = false;
+    void Promise.all(hasil.map(async h => [h.path, await urlKlip(h.path)] as const)).then(r => { if (!batal) setUrls(Object.fromEntries(r)); });
+    return () => { batal = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kunci, urlKlip]);
+  return <div style={{ display: "flex", gap: 12, overflowX: "auto", paddingBottom: 4 }}>{hasil.map(h => (
+    <figure key={h.path} style={{ margin: 0, flex: "none", width: 150, display: "flex", flexDirection: "column", gap: 6 }}>
+      {urls[h.path] ? <video src={urls[h.path] ?? undefined} controls preload="metadata" playsInline style={{ width: 150, aspectRatio: "9 / 16", background: "#000" }} /> : <div style={{ width: 150, aspectRatio: "9 / 16", background: "var(--line)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, color: "var(--soft)", textAlign: "center", padding: 8 }}>{h.path in urls ? "Tautan tidak tersedia" : "Memuat…"}</div>}
+      <figcaption style={{ fontSize: 13 }}>Klip {h.no} · {h.durasi} dtk · {(h.ukuran / 1e6).toFixed(1)} MB{urls[h.path] && <> · <a href={urls[h.path] ?? undefined} download={`klip-${h.no}.mp4`} style={{ color: "inherit" }}>Unduh</a></>}</figcaption>
+    </figure>))}</div>;
+}
+
 export function DashboardMenu({ anon = false }: { anon?: boolean }) {
   const [ms, setMs] = useState(0);
   const [f, setF] = useState(5);
@@ -39,7 +55,7 @@ export function DashboardMenu({ anon = false }: { anon?: boolean }) {
   const [msg, setMsg] = useState("");
   const [jobId, setJobId] = useState("");
   const [aturan, setAturan] = useState("");
-  const { jobs: all, tambah, aksi, simpanDi, dbNote } = useJobs(anon);
+  const { jobs: all, tambah, aksi, urlKlip, simpanDi, dbNote } = useJobs(anon);
   const [dec, setDec] = useStored<Decisions>("kantor.decisions", NO_DEC);
 
   useEffect(() => {
@@ -151,7 +167,7 @@ export function DashboardMenu({ anon = false }: { anon?: boolean }) {
             {gateJobs.map(j => (
               <div key={j.id} style={{ display: "flex", flexDirection: "column", gap: 8, borderBottom: "1px solid var(--line)", paddingBottom: 12 }}>
                 <p style={P0}><span style={{ fontWeight: 600 }}>{j.nama}</span> · {j.jumlah} klip · gerbang {j.tahap === 1 ? "1 (brief klip)" : "2 (hasil akhir)"}</p>
-                {j.usulan.length > 0 && <DaftarKlip klip={j.usulan} />}
+                {j.tahap === 3 && j.hasil.length > 0 ? <HasilKlip hasil={j.hasil} urlKlip={urlKlip} /> : j.usulan.length > 0 && <DaftarKlip klip={j.usulan} />}
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                   <button type="button" className="main" onClick={() => void aksi(j.id, "setujui")} style={{ ...MAIN, minHeight: 48, padding: "0 16px", fontSize: 16 }}>Setujui</button>
                   <button type="button" className="alt" onClick={() => void aksi(j.id, "revisi")} style={{ ...ALT, minHeight: 48 }}>Revisi</button>
@@ -181,8 +197,13 @@ export function DashboardMenu({ anon = false }: { anon?: boolean }) {
 
           {f === 2 && <>
             <h2 style={H2}>Hasil klip</h2>
-            <p style={P0}>Hasil kerja agen tersimpan di panel tiap karyawan (kantor 3D) dan sebagai file di folder hasil di GitHub.</p>
-            <p style={{ ...P0, color: "var(--soft)" }}>Belum ada klip yang selesai diproses di sini. Video jadi tetap dikerjakan editor dari instruksi agen.</p>
+            {all.filter(j => j.hasil.length > 0 && j.tahap >= 3 && j.status !== "batal").map(j => (
+              <div key={j.id} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                <p style={P0}><span style={{ fontWeight: 600 }}>{j.nama}</span> · {j.hasil.length} klip · {j.tahap === 3 ? "menunggu cek akhir" : "disetujui"}</p>
+                <HasilKlip hasil={j.hasil} urlKlip={urlKlip} />
+              </div>))}
+            {!all.some(j => j.hasil.length > 0 && j.tahap >= 3 && j.status !== "batal") && <p style={{ ...P0, color: "var(--soft)" }}>Belum ada klip yang selesai dirender. Klip muncul di sini setelah pekerja video selesai tahap produksi.</p>}
+            <p style={P0}>Hasil kerja agen (teks) tersimpan di panel tiap karyawan dan di folder hasil di GitHub.</p>
             <a className="alt" href={HASIL_URL} target="_blank" rel="noopener noreferrer" style={{ ...ALT, display: "flex", alignItems: "center", textDecoration: "none" }}>Buka folder hasil di GitHub</a>
             <button type="button" className="main" onClick={() => go(4)} style={{ ...MAIN, marginTop: "auto" }}>Buat klip</button>
           </>}
@@ -216,6 +237,7 @@ export function DashboardMenu({ anon = false }: { anon?: boolean }) {
                 </li>); })}
             </ol>
             {job.usulan.length > 0 && <DaftarKlip klip={job.usulan} />}
+            {job.hasil.length > 0 && <HasilKlip hasil={job.hasil} urlKlip={urlKlip} />}
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
               {job.status === "gagal" && <button type="button" className="main" onClick={() => void aksi(job.id, "ulangi")} style={{ ...MAIN, minHeight: 48, padding: "0 16px", fontSize: 16 }}>Ulangi</button>}
               {job.status === "menunggu" && GERBANG.includes(job.tahap) && <>

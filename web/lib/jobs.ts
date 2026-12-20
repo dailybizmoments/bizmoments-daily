@@ -9,7 +9,8 @@ import { useStored } from "@/lib/use-stored";
 export type Status = "berjalan" | "menunggu" | "jeda" | "batal" | "gagal" | "selesai";
 export type LogItem = { t: number; teks: string };
 export type Klip = { no: number; mulai: number; selesai: number; durasi: number; kutipan: string; alasan: string };
-export type Job = { id: string; nama: string; sumber: string; aturan: string; jumlah: number; tahap: number; status: Status; dibuat: number; log: LogItem[]; usulan: Klip[] };
+export type Hasil = { no: number; path: string; ukuran: number; durasi: number; kutipan?: string };
+export type Job = { id: string; nama: string; sumber: string; aturan: string; jumlah: number; tahap: number; status: Status; dibuat: number; log: LogItem[]; usulan: Klip[]; hasil: Hasil[] };
 export type Aksi = "jeda" | "lanjut" | "batal" | "maju" | "setujui" | "revisi" | "tolak" | "ulangi";
 
 export const TAHAP = ["Brief", "Persetujuan", "Produksi", "Cek akhir", "Siap posting"];
@@ -32,8 +33,8 @@ export function terapkan(j: Job, aksi: Aksi): { tahap: number; status: Status; t
   }
 }
 
-type Row = { id: string; nama: string; sumber: string; aturan: string | null; jumlah: number; tahap: number; status: Status; dibuat: string; usulan?: Klip[] | null; pekerjaan_log?: { waktu: string; teks: string }[] };
-const dariRow = (r: Row): Job => ({ id: r.id, nama: r.nama, sumber: r.sumber, aturan: r.aturan ?? "", jumlah: r.jumlah, tahap: r.tahap, status: r.status, dibuat: Date.parse(r.dibuat), usulan: Array.isArray(r.usulan) ? r.usulan : [], log: (r.pekerjaan_log ?? []).map(l => ({ t: Date.parse(l.waktu), teks: l.teks })).sort((a, b) => a.t - b.t) });
+type Row = { id: string; nama: string; sumber: string; aturan: string | null; jumlah: number; tahap: number; status: Status; dibuat: string; usulan?: Klip[] | null; hasil?: Hasil[] | null; pekerjaan_log?: { waktu: string; teks: string }[] };
+const dariRow = (r: Row): Job => ({ id: r.id, nama: r.nama, sumber: r.sumber, aturan: r.aturan ?? "", jumlah: r.jumlah, tahap: r.tahap, status: r.status, dibuat: Date.parse(r.dibuat), usulan: Array.isArray(r.usulan) ? r.usulan : [], hasil: Array.isArray(r.hasil) ? r.hasil : [], log: (r.pekerjaan_log ?? []).map(l => ({ t: Date.parse(l.waktu), teks: l.teks })).sort((a, b) => a.t - b.t) });
 const NO_JOBS: Job[] = [];
 
 // Pekerjaan tersimpan di akun (Supabase) jika sudah login dan tabelnya ada; selain itu di perangkat ini.
@@ -70,7 +71,7 @@ export function useJobs(anon: boolean) {
       await muat(); return data.id as string;
     }
     const id = "lokal-" + Date.now();
-    setLokal([{ id, nama, sumber, aturan, jumlah, tahap: 0, status: "berjalan", dibuat: Date.now(), usulan: [], log: [{ t: Date.now(), teks }] }, ...lokal]);
+    setLokal([{ id, nama, sumber, aturan, jumlah, tahap: 0, status: "berjalan", dibuat: Date.now(), usulan: [], hasil: [], log: [{ t: Date.now(), teks }] }, ...lokal]);
     return id;
   }
 
@@ -85,5 +86,12 @@ export function useJobs(anon: boolean) {
     setLokal(lokal.map(x => x.id === id ? { ...x, tahap: r.tahap, status: r.status, log: [...x.log, { t: Date.now(), teks: r.teks }] } : x));
   }
 
-  return { jobs, tambah, aksi, simpanDi: pakaiDb ? "akun" : "perangkat", dbNote };
+  // Tautan sementara (1 jam) ke klip di bucket privat. Hanya ada bila memakai database.
+  const urlKlip = useCallback(async (path: string) => {
+    if (!sb.current) return null;
+    const { data } = await sb.current.storage.from("klip").createSignedUrl(path, 3600);
+    return data?.signedUrl ?? null;
+  }, []);
+
+  return { jobs, tambah, aksi, urlKlip, simpanDi: pakaiDb ? "akun" : "perangkat", dbNote };
 }
