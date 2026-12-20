@@ -6,6 +6,7 @@ import { ART, BG, SIGN } from "./static-art";
 import { AGENTS, agentById } from "@/lib/agents";
 import { computeSim, fmtTime, type Decisions } from "@/lib/sim";
 import { useStored } from "@/lib/use-stored";
+import { GERBANG, TAHAP, aktif, useJobs, type Job } from "@/lib/jobs";
 
 const DAY = { red: "#DD6246", teal: "#2B8797", obj: "#2D4460", obj2: "#8CA8BC", stars: 0, glow: "none" };
 const SKY: Record<string, Record<string, string | number>> = {
@@ -14,7 +15,8 @@ const SKY: Record<string, Record<string, string | number>> = {
   sore: { ...DAY, sky: "#F3A67C", text: "#2B1526", soft: "#6B4A55", slab: "#FFF1E6", hover: "#FFE6B0", obj: "#4A2D45", obj2: "#B48A8C", panel: "#FFF1E6", line: "#E0BFB0", ground: "#43283F", road: "#2E1A2C", city: "#D67F63", win: "#FFD08A", disc: "#FFE0A0", discTop: "196px", sign: "#2B1526", cloud: "#FBC9A6", clouds: 0.8, r5: "#F3D3C6", r4: "#E9CFCB", r3: "#F6D9B8", r2: "#E2C6D2", r1: "#F8DDAE", r0: "#E6D0BE" },
   malam: { sky: "#15244A", text: "#F2F5FC", soft: "#AEBBD8", slab: "#2B3D6B", hover: "#3A5088", obj: "#7D92C6", obj2: "#A3B4DC", red: "#CC7361", teal: "#55A0AE", panel: "#0F1A38", line: "#34477A", ground: "#0B1226", road: "#263765", city: "#20346A", win: "#E9BE62", disc: "#E6ECFA", discTop: "110px", sign: "#FFC53D", cloud: "#2A3D72", clouds: 0.5, stars: 1, glow: "0 0 28px rgba(255,197,61,.45)", r5: "#22376B", r4: "#1C4560", r3: "#3B2F63", r2: "#1D4A52", r1: "#4A2F55", r0: "#2A3A5C" },
 };
-const STAGES = ["Brief", "Persetujuan", "Produksi", "Cek akhir", "Siap posting"];
+const STAGES = TAHAP;
+const STATUS_LABEL: Record<string, string> = { berjalan: "Sedang dikerjakan", menunggu: "Menunggu keputusanmu", jeda: "Dijeda", batal: "Dibatalkan", gagal: "Gagal", selesai: "Selesai" };
 const FLOORS = [{ i: 5, n: "5", name: "Kantor 3D" }, { i: 4, n: "4", name: "Buat klip" }, { i: 3, n: "3", name: "Persetujuan" }, { i: 2, n: "2", name: "Hasil klip" }, { i: 1, n: "1", name: "Tim" }, { i: 0, n: "L", name: "Saldo" }];
 const HASIL_URL = "https://github.com/dailybizmoments/bizmoments-daily/tree/claude/repository-structure-audit-sjsrdx/hasil";
 const NO_DEC: Decisions = {};
@@ -24,10 +26,6 @@ const MAIN: CSSProperties = { minHeight: 56, border: 0, backgroundColor: "#FFC53
 const ALT: CSSProperties = { minHeight: 48, padding: "12px 16px", border: "1px solid var(--line)", backgroundColor: "transparent", color: "inherit", fontSize: 16, fontWeight: 500, textAlign: "left" };
 const P0: CSSProperties = { margin: 0 };
 
-type Job = { id: string; name: string; who: string; n: number; done: number; stage: number; due: string };
-
-const NO_JOBS: Job[] = [];
-
 export function DashboardMenu({ anon = false }: { anon?: boolean }) {
   const [ms, setMs] = useState(0);
   const [f, setF] = useState(5);
@@ -36,7 +34,8 @@ export function DashboardMenu({ anon = false }: { anon?: boolean }) {
   const [count, setCount] = useState(4);
   const [msg, setMsg] = useState("");
   const [jobId, setJobId] = useState("");
-  const [added, setAdded] = useStored<Job[]>("kantor.pekerjaan", NO_JOBS);
+  const [aturan, setAturan] = useState("");
+  const { jobs: all, tambah, aksi, simpanDi, dbNote } = useJobs(anon);
   const [dec, setDec] = useStored<Decisions>("kantor.decisions", NO_DEC);
 
   useEffect(() => {
@@ -51,33 +50,25 @@ export function DashboardMenu({ anon = false }: { anon?: boolean }) {
   const t = SKY[mode === "auto" ? auto : mode];
   const sim = useMemo(() => computeSim(dec, wib), [dec, wib]);
 
-  // Pekerjaan turunan dari persetujuan nyata di simulasi kantor + video yang dicatat dari menu "Buat klip".
-  const jobs: Job[] = useMemo(() => {
-    const short = (s: string) => s.split(" ").slice(0, 3).join(" ");
-    const klip = (s: string) => Number(/(\d+)\s*klip/i.exec(s)?.[1] ?? 1);
-    const out: Job[] = sim.pending.map(p => ({ id: p.id, name: short(p.text), who: agentById(p.who)?.name ?? p.who, n: klip(p.text), done: 0, stage: 1, due: "diajukan " + fmtTime(p.t) }));
-    Object.entries(dec).forEach(([id, x]) => {
-      if (x.d === "Ditolak") return;
-      out.push({ id, name: "Persetujuan " + id, who: "Tim", n: 1, done: 0, stage: x.d === "Disetujui" ? 2 : 0, due: "diputuskan " + fmtTime(x.t) });
-    });
-    return out.concat(added);
-  }, [sim, dec, added]);
-  const job = jobs.find(j => j.id === jobId) ?? jobs[0];
-  const waiting = sim.pending.length;
+  const jobs: Job[] = all.filter(aktif);
+  const job: Job | undefined = all.find(j => j.id === jobId) ?? jobs[0];
+  const gateJobs = jobs.filter(j => j.status === "menunggu" && GERBANG.includes(j.tahap));
+  const waiting = gateJobs.length + sim.pending.length;
   const go = (i: number) => { setF(i); setMsg(""); };
   const pend = sim.pending[0];
   const decide = (id: string, x: "Disetujui" | "Revisi" | "Ditolak") => setDec({ ...dec, [id]: { d: x, t: wib } });
   const undo = (id: string) => { const n = { ...dec }; delete n[id]; setDec(n); };
   const decided = Object.entries(dec);
-  const sub: Record<number, string> = { 5: "Buka", 4: jobs.filter(j => j.stage === 2).length + " diproduksi", 3: waiting ? waiting + " menunggu" : "Beres", 2: jobs.filter(j => j.stage === 4).length + " siap posting", 1: AGENTS.length + " karyawan", 0: "Segera hadir" };
+  const sub: Record<number, string> = { 5: "Buka", 4: jobs.filter(j => j.tahap === 2).length + " diproduksi", 3: waiting ? waiting + " menunggu" : "Beres", 2: jobs.filter(j => j.tahap === 4).length + " siap posting", 1: AGENTS.length + " karyawan", 0: "Segera hadir" };
   const vars: Record<string, string | number> = { ...t };
   const rootStyle = Object.fromEntries(Object.entries(vars).map(([k, v]) => ["--" + k, v])) as CSSProperties;
   const p2 = (n: number) => String(n).padStart(2, "0");
 
-  function make() {
+  async function make() {
     if (!/^https?:\/\/\S+\.\S+/.test(link)) { setMsg("Tempel link video dulu, diawali https://"); return; }
-    setAdded(added.concat({ id: "baru-" + Date.now(), name: "Video baru", who: "Belum ada petugas", n: count, done: 0, stage: 0, due: "baru dicatat" }));
-    setLink(""); setMsg("Video dicatat di tahap Brief. Beri bahannya ke karyawan di kantor 3D agar dikerjakan.");
+    const id = await tambah(link, count, aturan.trim());
+    if (!id) { setMsg("Gagal menyimpan pekerjaan. Coba lagi."); return; }
+    setLink(""); setAturan(""); setJobId(id); setMsg("Pekerjaan dibuat di tahap Brief. Pantau dan kendalikan di jalur status di bawah.");
   }
 
   return (
@@ -146,13 +137,25 @@ export function DashboardMenu({ anon = false }: { anon?: boolean }) {
                 <button type="button" className="alt" aria-label="Tambah jumlah klip" onClick={() => setCount(Math.min(20, count + 1))} style={{ ...ALT, width: 48, padding: 0, textAlign: "center", fontSize: 22 }}>+</button>
               </span>
             </div>
-            <p style={{ margin: "auto 0 0", fontSize: 15 }}>{msg || "Harga per klip akan ditampilkan di sini setelah ditetapkan."}</p>
+            <div style={{ display: "flex", flexDirection: "column", gap: 6 }}><label htmlFor="aturan" style={{ fontWeight: 600 }}>Aturan campaign (opsional)</label><textarea id="aturan" rows={3} value={aturan} onChange={e => setAturan(e.target.value)} placeholder="Platform, durasi, hashtag wajib, larangan" style={{ boxSizing: "border-box", padding: 12, border: "1px solid var(--soft)", background: "transparent", color: "inherit", fontSize: 15, resize: "vertical" }} /></div>
+            <p style={{ margin: "auto 0 0", fontSize: 15 }}>{msg || "Pekerja video otomatis belum aktif. Tahap bisa Anda majukan sendiri sementara itu."}</p>
             <button type="button" className="main" onClick={make} style={MAIN}>Buat {count} klip</button>
           </>}
 
           {f === 3 && <>
             <h2 style={H2}>Persetujuan</h2>
+            {gateJobs.map(j => (
+              <div key={j.id} style={{ display: "flex", flexDirection: "column", gap: 8, borderBottom: "1px solid var(--line)", paddingBottom: 12 }}>
+                <p style={P0}><span style={{ fontWeight: 600 }}>{j.nama}</span> · {j.jumlah} klip · gerbang {j.tahap === 1 ? "1 (brief klip)" : "2 (hasil akhir)"}</p>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  <button type="button" className="main" onClick={() => void aksi(j.id, "setujui")} style={{ ...MAIN, minHeight: 48, padding: "0 16px", fontSize: 16 }}>Setujui</button>
+                  <button type="button" className="alt" onClick={() => void aksi(j.id, "revisi")} style={{ ...ALT, minHeight: 48 }}>Revisi</button>
+                  <button type="button" className="alt" onClick={() => void aksi(j.id, "tolak")} style={{ ...ALT, minHeight: 48 }}>Tolak</button>
+                </div>
+              </div>
+            ))}
             {pend ? <>
+              <p style={{ ...P0, fontSize: 13, color: "var(--soft)" }}>Dari simulasi kantor</p>
               <p style={P0}><span style={{ fontWeight: 600 }}>{agentById(pend.who)?.name ?? pend.who}</span>, diajukan {fmtTime(pend.t)}</p>
               <p style={{ ...P0, fontSize: 18 }}>{pend.text}</p>
               <div style={{ marginTop: "auto", display: "flex", flexDirection: "column", gap: 10 }}>
@@ -160,7 +163,7 @@ export function DashboardMenu({ anon = false }: { anon?: boolean }) {
                 <button type="button" className="alt" onClick={() => decide(pend.id, "Revisi")} style={ALT}>Minta revisi</button>
                 <button type="button" className="alt" onClick={() => decide(pend.id, "Ditolak")} style={ALT}>Tolak</button>
               </div>
-            </> : <>
+            </> : gateJobs.length === 0 && <>
               <p style={{ ...P0, fontSize: 18 }}>Tidak ada yang menunggu keputusanmu.</p>
               {decided.map(([id, x]) => (
                 <div key={id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, borderTop: "1px solid var(--line)", padding: "10px 0" }}>
@@ -198,34 +201,50 @@ export function DashboardMenu({ anon = false }: { anon?: boolean }) {
           </>}
 
           {f === 6 && (job ? <>
-            <div><h2 style={H2}>{job.name}</h2><p style={{ margin: "4px 0 0", color: "var(--soft)" }}>{job.who}, {job.due}</p></div>
+            <div><h2 style={H2}>{job.nama}</h2><p style={{ margin: "4px 0 0", color: "var(--soft)" }}>{job.jumlah} klip · {STATUS_LABEL[job.status]}</p></div>
             <ol style={{ margin: 0, padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 10 }}>
-              {STAGES.map((label, i) => { const done = i < job.stage || job.stage === 4, nowS = i === job.stage && !done; return (
+              {STAGES.map((label, i) => { const done = i < job.tahap || job.status === "selesai", nowS = i === job.tahap && !done; return (
                 <li key={label} style={{ display: "flex", alignItems: "center", gap: 12, fontWeight: nowS ? 600 : 400 }}>
                   <span aria-hidden="true" style={{ flex: "none", boxSizing: "border-box", width: 26, height: 26, borderRadius: "50%", border: `2px solid ${done ? "#1C8A9A" : nowS ? "#FFC53D" : "var(--soft)"}`, background: done ? "#1C8A9A" : nowS ? "#FFC53D" : "transparent", display: "flex", alignItems: "center", justifyContent: "center" }}>{done && <svg viewBox="0 0 14 14" style={{ width: 14, height: 14, fill: "none", stroke: "#fff", strokeWidth: 2.4 }}><path d="M2 7.5l3.5 3.5L12 3.5" /></svg>}</span>
                   <span style={{ flex: 1 }}>{label}</span>
-                  <span style={{ fontSize: 14, fontWeight: 400, color: "var(--soft)" }}>{nowS ? (i === 1 ? "Menunggu kamu" : "Sedang dikerjakan") : done ? "Selesai" : ""}</span>
+                  <span style={{ fontSize: 14, fontWeight: 400, color: "var(--soft)" }}>{nowS ? STATUS_LABEL[job.status] : done ? "Selesai" : ""}</span>
                 </li>); })}
             </ol>
-            {job.stage === 1 && <button type="button" className="main" onClick={() => go(3)} style={{ ...MAIN, marginTop: "auto" }}>Beri keputusan</button>}
-            {job.stage === 0 && <a className="main" href="/kantor?agen=bayu" style={{ ...MAIN, marginTop: "auto" }}>Beri bahan di kantor</a>}
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              {job.status === "menunggu" && GERBANG.includes(job.tahap) && <>
+                <button type="button" className="main" onClick={() => void aksi(job.id, "setujui")} style={{ ...MAIN, minHeight: 48, padding: "0 16px", fontSize: 16 }}>Setujui</button>
+                <button type="button" className="alt" onClick={() => void aksi(job.id, "revisi")} style={{ ...ALT, minHeight: 48 }}>Revisi</button>
+                <button type="button" className="alt" onClick={() => void aksi(job.id, "tolak")} style={{ ...ALT, minHeight: 48 }}>Tolak</button>
+              </>}
+              {job.status === "berjalan" && !GERBANG.includes(job.tahap) && job.tahap < 4 && <button type="button" className="alt" onClick={() => void aksi(job.id, "maju")} style={{ ...ALT, minHeight: 48 }}>Tandai tahap ini selesai</button>}
+              {(job.status === "berjalan" || job.status === "menunggu") && <button type="button" className="alt" onClick={() => void aksi(job.id, "jeda")} style={{ ...ALT, minHeight: 48 }}>Jeda</button>}
+              {job.status === "jeda" && <button type="button" className="main" onClick={() => void aksi(job.id, "lanjut")} style={{ ...MAIN, minHeight: 48, padding: "0 16px", fontSize: 16 }}>Lanjutkan</button>}
+              {job.status !== "batal" && job.status !== "selesai" && <button type="button" className="alt" onClick={() => void aksi(job.id, "batal")} style={{ ...ALT, minHeight: 48 }}>Batalkan</button>}
+            </div>
+            <div style={{ marginTop: "auto" }}>
+              <p style={{ margin: "0 0 6px", fontWeight: 600 }}>Catatan kejadian</p>
+              <ul style={{ margin: 0, padding: 0, listStyle: "none", maxHeight: 120, overflowY: "auto", fontSize: 14, color: "var(--soft)" }}>
+                {job.log.slice().reverse().slice(0, 8).map((l, i) => <li key={i}><span style={{ fontVariantNumeric: "tabular-nums" }}>{fmtTime(new Date(l.t + 7 * 3600000).getUTCHours() * 60 + new Date(l.t + 7 * 3600000).getUTCMinutes())}</span> {l.teks}</li>)}
+              </ul>
+              <p style={{ margin: "8px 0 0", fontSize: 12, color: "var(--soft)" }}>Disimpan di {simpanDi === "akun" ? "akunmu" : "perangkat ini"}.{dbNote ? " " + dbNote : ""}</p>
+            </div>
           </> : <><h2 style={H2}>Pekerjaan</h2><p style={P0}>Belum ada pekerjaan berjalan.</p></>)}
         </section>
       </main>
 
       <section aria-labelledby="st" style={{ position: "relative", display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px 32px", padding: "12px clamp(16px, 4vw, 64px) 14px", background: "var(--ground)", color: "#F4F7FB" }}>
-        <div style={{ flex: "1 0 225px" }}><h2 id="st" style={{ margin: 0, fontFamily: OVP, fontWeight: 900, fontSize: 24, lineHeight: 1.15 }}>Status pengerjaan</h2><p style={{ margin: "4px 0 0", fontSize: 15, lineHeight: 1.4 }}>{jobs.length ? jobs.length + " pekerjaan" + (waiting ? ", " + waiting + " menunggu kamu" : " berjalan lancar") : "Belum ada pekerjaan berjalan"}</p></div>
+        <div style={{ flex: "1 0 225px" }}><h2 id="st" style={{ margin: 0, fontFamily: OVP, fontWeight: 900, fontSize: 24, lineHeight: 1.15 }}>Status pengerjaan</h2><p style={{ margin: "4px 0 0", fontSize: 15, lineHeight: 1.4 }}>{jobs.length ? jobs.length + " pekerjaan" + (waiting ? ", " + waiting + " menunggu kamu" : " berjalan lancar") : "Belum ada pekerjaan. Buat dari lantai 4."}</p></div>
         <div style={{ flex: "999 1 640px", minWidth: 0, overflowX: "auto" }}><div style={{ position: "relative", minWidth: 720, height: 116 }}>
           <div aria-hidden="true" style={{ position: "absolute", left: 0, right: 0, top: 74, height: 12, background: "var(--road)" }} />
           <ol style={{ position: "absolute", left: 0, right: 0, top: 74, margin: 0, padding: 0, listStyle: "none", display: "grid", gridTemplateColumns: "repeat(5, minmax(0, 1fr))" }}>
             {STAGES.map(label => <li key={label} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, fontSize: 15, fontWeight: 500 }}><span aria-hidden="true" style={{ width: 12, height: 12, borderRadius: "50%", background: "#F4F7FB" }} />{label}</li>)}
           </ol>
           {jobs.map(j => {
-            const peers = jobs.filter(k => k.stage === j.stage), q = peers.indexOf(j), on6 = f === 6 && job?.id === j.id;
+            const peers = jobs.filter(k => k.tahap === j.tahap), q = peers.indexOf(j), on6 = f === 6 && job?.id === j.id;
             return (
-              <button key={j.id} type="button" className="van" aria-pressed={on6} aria-label={j.name + ", tahap " + STAGES[j.stage]} onClick={() => { setJobId(j.id); setF(6); }} style={{ position: "absolute", left: (j.stage + 0.5) * 20 + "%", top: 2, width: 116, height: 78, marginLeft: -58 + (q - (peers.length - 1) / 2) * Math.min(104, 210 / peers.length), padding: 0, border: 0, background: "transparent", color: "#F4F7FB", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-end", transition: "left .8s cubic-bezier(.5,0,.2,1), margin-left .4s" }}>
-                <span style={{ maxWidth: 116, padding: "1px 6px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 14, fontWeight: 600, lineHeight: 1.3, background: on6 ? "#FFC53D" : "transparent", color: on6 ? "#14213A" : "#F4F7FB" }}>{j.name}</span>
-                <svg aria-hidden="true" viewBox="0 0 96 54" style={{ display: "block", width: 92, height: 52 }}><path d="M4 4h58v38H4z" style={{ fill: j.stage === 1 ? "#FFC53D" : j.stage === 4 ? "#8FD19E" : "#5DB9C7" }} /><path d="M64 14h16l12 14v14H64z" style={{ fill: "#F4F7FB" }} /><path d="M69 18h9l8 10H69z" style={{ fill: "#1B2A48" }} /><path d="M24 14l18 9-18 9z" style={{ fill: "#14213A" }} /><circle cx="22" cy="44" r="8" style={{ fill: "#0B1226" }} /><circle cx="74" cy="44" r="8" style={{ fill: "#0B1226" }} /><circle cx="22" cy="44" r="3" style={{ fill: "#C9D3E6" }} /><circle cx="74" cy="44" r="3" style={{ fill: "#C9D3E6" }} /></svg>
+              <button key={j.id} type="button" className="van" aria-pressed={on6} aria-label={j.nama + ", tahap " + STAGES[j.tahap] + ", " + STATUS_LABEL[j.status]} onClick={() => { setJobId(j.id); setF(6); }} style={{ position: "absolute", left: (j.tahap + 0.5) * 20 + "%", top: 2, width: 116, height: 78, marginLeft: -58 + (q - (peers.length - 1) / 2) * Math.min(104, 210 / peers.length), padding: 0, border: 0, background: "transparent", color: "#F4F7FB", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-end", transition: "left .8s cubic-bezier(.5,0,.2,1), margin-left .4s" }}>
+                <span style={{ maxWidth: 116, padding: "1px 6px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 14, fontWeight: 600, lineHeight: 1.3, background: on6 ? "#FFC53D" : "transparent", color: on6 ? "#14213A" : "#F4F7FB" }}>{j.nama}</span>
+                <svg aria-hidden="true" viewBox="0 0 96 54" style={{ display: "block", width: 92, height: 52 }}><path d="M4 4h58v38H4z" style={{ fill: j.status === "menunggu" ? "#FFC53D" : j.status === "jeda" ? "#9AA5B1" : j.tahap === 4 ? "#8FD19E" : "#5DB9C7" }} /><path d="M64 14h16l12 14v14H64z" style={{ fill: "#F4F7FB" }} /><path d="M69 18h9l8 10H69z" style={{ fill: "#1B2A48" }} /><path d="M24 14l18 9-18 9z" style={{ fill: "#14213A" }} /><circle cx="22" cy="44" r="8" style={{ fill: "#0B1226" }} /><circle cx="74" cy="44" r="8" style={{ fill: "#0B1226" }} /><circle cx="22" cy="44" r="3" style={{ fill: "#C9D3E6" }} /><circle cx="74" cy="44" r="3" style={{ fill: "#C9D3E6" }} /></svg>
               </button>
             );
           })}

@@ -34,3 +34,9 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+
+## Antrian pekerjaan klip (tahap 1)
+Dashboard (`/`) memakai antrian pekerjaan: buat dari lantai 4, pantau di jalur "Status pengerjaan", kendalikan dengan Setujui/Revisi/Tolak, Jeda/Lanjutkan, Batalkan, serta catatan kejadian.
+- Tanpa login, atau sebelum tabelnya dibuat: data tersimpan di perangkat ini (localStorage).
+- Setelah login dan menjalankan `web/supabase/pekerjaan.sql` di Supabase SQL Editor: data tersimpan di akun (dijaga RLS).
+- Pekerja video otomatis (unduh, transkrip, potong, render) belum ada; sementara itu Owner memajukan tahap secara manual.
